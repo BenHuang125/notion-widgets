@@ -311,12 +311,26 @@ async function dz(force){if(!window.UB||!full||dzBusy)return;dzBusy=1;try{let d=
  const ext=n=>/\.app$/i.test(n)?'APP':(n.match(/\.([a-z0-9]{1,5})$/i)?.[1]||'').toUpperCase(),nm=n=>n.replace(/\.app$/i,'');
  d.innerHTML=dirs.map(x=>`<button class="f" data-f="${E(x)}" style="--z:64px" aria-label="${E(x)}">${folder(look(x),!!cnt[x])}<span>${E(x)}</span></button>`).join('')+files.map(x=>`<button class="f" data-file="${E(x)}" aria-label="${E(x)}"><span class="fold doc"><i></i><b>${E(ext(x)||'檔案')}</b></span><span>${E(nm(x))}</span></button>`).join('')}
  catch(e){console.error(e)}finally{dzBusy=0}}
+// 拖進資料夾：在右邊這排把檔案（或資料夾）拖到某個資料夾上放開，就搬進去；同名的自動加編號，不會蓋掉
+const dzMove=async(name,to)=>{if(!name||!to||name==to)return;const src='~/Desktop/'+name,dir='~/Desktop/'+to+'/';let n=name,i=2;const m=name.match(/^(.*?)(\.[^.]*)?$/);while(await desk.fs.exists(dir+n))n=`${m[1]} ${i++}${m[2]||''}`;await desk.fs.rename(src,dir+n);tell(`「${name}」放進「${to}」了。`);dz(true)};
+let dg=null;addEventListener('pointerdown',e=>{const b=window.UB&&e.target.closest?.('#dz .f');if(!b||e.button)return;dg={b,x:e.clientX,y:e.clientY,on:false,name:b.dataset.f||b.dataset.file}},true);
+addEventListener('pointermove',e=>{if(!dg)return;if(!dg.on){if(Math.hypot(e.clientX-dg.x,e.clientY-dg.y)<6)return;dg.on=true;const g=dg.b.cloneNode(true);g.id='dzg';g.style.cssText='position:fixed;z-index:50;pointer-events:none;opacity:.85;width:96px;margin:0';document.body.append(g);dg.g=g;dg.b.style.opacity=.35}
+ dg.g.style.left=e.clientX-48+'px';dg.g.style.top=e.clientY-40+'px';const t=document.elementFromPoint(e.clientX,e.clientY)?.closest('#dz .f[data-f]');document.querySelectorAll('#dz .over').forEach(x=>x!=t&&x.classList.remove('over'));if(t&&t!=dg.b)t.classList.add('over')},true);
+addEventListener('pointerup',async e=>{if(!dg)return;const d=dg;dg=null;if(!d.on)return;d.g.remove();d.b.style.opacity='';const t=document.querySelector('#dz .over');document.querySelectorAll('#dz .over').forEach(x=>x.classList.remove('over'));
+ const stop=ev=>{ev.stopPropagation();ev.preventDefault()};addEventListener('click',stop,{capture:true,once:true});setTimeout(()=>removeEventListener('click',stop,true),50);
+ if(t&&t!=d.b)try{await dzMove(d.name,t.dataset.f)}catch(x){tell('沒搬成功：'+mac.why(x))}},true);
+// 從 Finder 視窗拖檔案進來（放到某個資料夾上）：網頁拿不到檔案的位置，所以用檔名和大小在你的電腦裡找，剛好一個才搬，找不到或有好幾個就不動
+addEventListener('dragover',e=>{if(!window.UB)return;const t=e.target.closest?.('#dz .f[data-f]');if(t){e.preventDefault();document.querySelectorAll('#dz .over').forEach(x=>x!=t&&x.classList.remove('over'));t.classList.add('over')}});
+addEventListener('drop',async e=>{if(!window.UB)return;const t=e.target.closest?.('#dz .f[data-f]');document.querySelectorAll('#dz .over').forEach(x=>x.classList.remove('over'));if(!t)return;e.preventDefault();
+ for(const f of e.dataTransfer.files){try{const r=await desk.childProcess.exec(`/usr/bin/mdfind -onlyin "$HOME" 'kMDItemFSName == "${f.name.replace(/["'\\]/g,'')}"'`);const hits=[];for(const p of r.stdout.split('\n').filter(Boolean)){const s=await desk.fs.stat(p).catch(()=>null);if(s&&s.size==f.size)hits.push(p)}
+  if(hits.length!=1){tell(`「${f.name}」${hits.length?'找到好幾個一樣的，我不確定是哪個':'找不到它在哪裡'}，先在 Finder 裡拖進去吧。`);continue}
+  const dir='~/Desktop/'+t.dataset.f+'/';let n=f.name,i=2;const m=f.name.match(/^(.*?)(\.[^.]*)?$/);while(await desk.fs.exists(dir+n))n=`${m[1]} ${i++}${m[2]||''}`;await desk.fs.rename(hits[0],dir+n);tell(`「${f.name}」放進「${t.dataset.f}」了。`)}catch(x){tell('沒搬成功：'+mac.why(x))}}dz(true)});
 // 桌面有變（新增、搬走、改名）才重畫：只看桌面資料夾的修改時間，很省
 let dzM=0;setInterval(async()=>{if(!window.UB||!full)return;try{const m=(await desk.fs.stat('~/Desktop')).mtimeMs;if(m!=dzM){dzM=m;dz()}}catch{}},4000);
 // 藏起 Finder 自己的桌面圖示（只做一次；改回用舊視窗時會放回來）
 async function hideFinderIcons(){if(!window.UB||!full||LS.get('finderHidden'))return;try{await desk.childProcess.exec('/usr/bin/defaults write com.apple.finder CreateDesktop -bool false && /usr/bin/killall Finder');LS.put('finderHidden',1)}catch(e){console.error(e)}}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=5,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=6,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 async function checkUpd(manual){if(!window.UB||updBusy)return;updBusy=1;try{const c=await mac.getJSON(`https://api.github.com/repos/${GH}/commits?sha=calendar-desk&path=${GP}&per_page=1`,15000);const base=`https://raw.githubusercontent.com/${GH}/${c[0].sha}/${GP}/`;const v=await mac.getJSON(base+'version.json',15000);
  if(!(+v.v>VERSION)){if(manual)tell('已經是最新版了。');return}
  hi('阿照：有新版本',`${String(v.notes||'').slice(0,300)}\n\n要現在更新嗎？幾秒就好，你的行程和資料不會動到。`,'更新',()=>applyUpd(base,v))}
