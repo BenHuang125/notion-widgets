@@ -1,0 +1,25 @@
+#!/bin/bash
+# 阿照控制桌面畫面的小工具：把要做的事寫進 inbox，桌面畫面會馬上照做
+D="$HOME/Library/Application Support/CalendarDesk"; IN="$D/inbox.jsonl"; LIB="$HOME/Library/Application Support/Übersicht/widgets/calendar-desk.widget/lib"; BK="$D/backups"
+mkdir -p "$D/answers" "$BK"
+esc(){ local s="$1"; s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\\n}"; s="${s//$'\t'/ }"; printf '%s' "$s"; }
+case "$1" in
+  state) cat "$D/state.json" 2>/dev/null || echo '{}';;
+  ask)
+    id="a$(date +%s)$RANDOM"
+    printf '{"do":"ask","id":"%s","q":"%s","yes":"%s"}\n' "$id" "$(esc "$2")" "$(esc "${3:-好}")" >> "$IN"
+    for i in $(seq 1 1200); do
+      if [ -f "$D/answers/$id" ]; then cat "$D/answers/$id"; echo; rm -f "$D/answers/$id"; exit 0; fi
+      sleep 0.5
+    done
+    echo no; exit 0;;
+  backup)
+    t=$(date +%Y%m%d-%H%M%S); /bin/cp -R "$LIB" "$BK/$t" && touch "$D/editing" && echo "$t" > "$D/editing"
+    ls -1t "$BK" | tail -n +11 | while read -r o; do /bin/rm -rf "$BK/$o"; done
+    echo "備份好了：$t";;
+  restore)
+    t=$(ls -1t "$BK" | head -1); [ -n "$t" ] || { echo "沒有備份"; exit 1; }
+    /bin/cp -R "$BK/$t/." "$LIB/" && /bin/rm -f "$D/editing" && printf '{"do":"reload"}\n' >> "$IN" && echo "還原到 $t";;
+  "") echo '用法：desk state | desk ask "問題" "按鈕" | desk backup | desk restore | desk '"'"'{"do":"…"}'"'"'';;
+  *) case "$1" in \{*) printf '%s\n' "$(printf '%s' "$1" | tr '\n' ' ')" >> "$IN"; echo ok;; *) echo "要給 JSON，例如 desk '{\"do\":\"view\",\"v\":\"week\"}'"; exit 1;; esac;;
+esac

@@ -20,9 +20,17 @@ export const init = () => {
   window.addEventListener('message', (e) => {
     const d = e.data || {};
     if (d.ub === 'ready') where();
+    if (d.ub === 'booted') { clearTimeout(window.__cdDog); window.__cdDog = null; }
     // 畫面裡的滑鼠 Übersicht 看不到（它只看外層），所以由畫面告訴它：在行事曆、阿照、資料夾、按鈕上 → 可以點；在透明的地方 → 讓給桌面
     if (d.ub === 'hover') { try { window.webkit.messageHandlers.uebersicht.postMessage(d.solid ? 'widgetEnter' : 'widgetLeave'); } catch (err) {} }
   });
+  // 看門狗：畫面每次載入後 60 秒內要回報「我好了」。如果是阿照剛改過程式（或剛更新）才打不開，就自動還原到改之前的備份再重開
+  const RESTORE = 'D="$HOME/Library/Application Support/CalendarDesk"; [ -f "$D/editing" ] || exit 0; t=$(ls -1t "$D/backups" | head -1); [ -n "$t" ] && /bin/cp -R "$D/backups/$t/." "$HOME/Library/Application Support/Übersicht/widgets/calendar-desk.widget/lib/" && /bin/rm -f "$D/editing" && echo restored';
+  const arm = () => { clearTimeout(window.__cdDog); window.__cdDog = setTimeout(async () => {
+    try { const r = await fetch('/run/', { method: 'POST', body: RESTORE }); const t = await r.text(); if (/restored/.test(t)) { const f = frame(); if (f) f.src = f.src.split('?')[0] + '?r=' + Date.now(); } } catch (err) {}
+  }, 60000); };
+  const hook = () => { const f = frame(); if (f && !f.__cd) { f.__cd = 1; f.addEventListener('load', arm); arm(); } else if (!f) setTimeout(hook, 500); };
+  hook();
   setTimeout(where, 1500);
   setInterval(where, 10 * 60 * 1000);
 };

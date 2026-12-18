@@ -1,0 +1,23 @@
+#!/bin/bash
+# 阿照動手前的安全檢查：擋掉危險的指令。被擋時告訴它原因（exit 2）。
+j=$(cat)
+deny(){ echo "$1" >&2; exit 2; }
+get(){ printf '%s' "$j" | /usr/bin/plutil -extract "$1" raw -o - - 2>/dev/null; }
+cmd=$(get tool_input.command | head -c 8000)
+path=$(get tool_input.file_path)
+all="$cmd $path"
+case "$all" in
+  *sudo\ *|*"sudo\""*) deny "不能用 sudo（需要管理員密碼的事請 Ben 自己來）。";;
+esac
+if printf '%s' "$cmd" | /usr/bin/grep -Eq '(^|[;&|[:space:]])(rm|rmdir|unlink|srm)[[:space:]]'; then
+  if ! printf '%s' "$cmd" | /usr/bin/grep -Eq '(^|[;&|[:space:]])(rm|rmdir|unlink)[[:space:]]+(-[a-zA-Z]+[[:space:]]+)*("?(/tmp|/private/tmp|\$TMPDIR|\$\{TMPDIR\}|'"$TMPDIR"'|\./uploads|uploads)/)'; then
+    deny "刪除一律搬到垃圾桶：mv 檔案 ~/.Trash/ ，而且要先用 desk ask 問 Ben。"
+  fi
+fi
+printf '%s' "$cmd" | /usr/bin/grep -Eq 'diskutil[[:space:]]+(erase|partition|zero|secureErase|apfs[[:space:]]+delete)|csrutil|spctl[[:space:]]+--master|security[[:space:]]+(delete|dump|find-generic-password|find-internet-password)|launchctl[[:space:]]+(bootout|remove)[[:space:]]+system|mkfs|(^|[;&|[:space:]])dd[[:space:]]+if=|curl[^|]*\|[[:space:]]*(ba|z)?sh|chmod[[:space:]]+-R[[:space:]]+777[[:space:]]+/|>[[:space:]]*/dev/(disk|rdisk)|pmset|systemsetup|fdesetup|tmutil[[:space:]]+delete|killall[[:space:]]+(-9[[:space:]]+)?(loginwindow|WindowServer)|shutdown|halt|reboot' && deny "這個指令太危險，不能做。"
+case "$path" in
+  /System/*|/Library/*|/usr/*|/bin/*|/sbin/*|/etc/*|/private/etc/*|*/.ssh/*|*/Keychains/*) deny "這個位置是系統的，不能改。";;
+  */calendar-desk.widget/index.jsx|*/calendar-desk.widget/lib/ub.js) deny "這是連接桌面的核心檔，不能改。";;
+esac
+printf '%s' "$cmd" | /usr/bin/grep -Eq 'calendar-desk\.widget/(index\.jsx|lib/ub\.js)' && printf '%s' "$cmd" | /usr/bin/grep -Eq '(>|sed[[:space:]]+-i|cp|mv|tee|perl[[:space:]]+-pi)' && deny "這是連接桌面的核心檔，不能改。"
+exit 0
