@@ -20,6 +20,8 @@ case "$1" in
   restore)
     t=$(ls -1t "$BK" | head -1); [ -n "$t" ] || { echo "沒有備份"; exit 1; }
     /bin/cp -R "$BK/$t/." "$LIB/" && /bin/rm -f "$D/editing" && printf '{"do":"reload"}\n' >> "$IN" && echo "還原到 $t";;
-  "") echo '用法：desk state | desk ask "問題" "按鈕" | desk backup | desk restore | desk '"'"'{"do":"…"}'"'"'';;
+  shot) mkdir -p "$PWD/uploads" 2>/dev/null; f="$HOME/Library/Application Support/CalendarDesk/brain/uploads/screen-$(date +%H%M%S).png"; /usr/sbin/screencapture -x -C "$f" && echo "$f" || echo "截不到圖：請 Ben 到 系統設定 › 隱私權與安全性 › 螢幕錄製 打開 Übersicht";;
+  errors) tail -n 30 "$D/ub-errors.log" 2>/dev/null || echo "沒有錯誤紀錄";;
+  "") echo '用法：desk state | desk shot | desk errors | desk ask "問題" "按鈕" | desk backup | desk restore | desk '"'"'{"do":"…"}'"'"'';;
   *) case "$1" in \{*) printf '%s\n' "$(printf '%s' "$1" | tr '\n' ' ')" >> "$IN"; echo ok;; *) echo "要給 JSON，例如 desk '{\"do\":\"view\",\"v\":\"week\"}'"; exit 1;; esac;;
 esac
