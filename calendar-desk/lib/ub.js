@@ -1,6 +1,6 @@
 // 在 Übersicht 裡跑的時候用：把「指令、檔案、資料」接到 Übersicht 自己的指令通道（POST /run/），
 // 讓同一套畫面和功能不用改就能貼在桌面層。在 Claude 的 App 裡這個檔什麼都不做。
-(()=>{if(!/\.widget\//.test(location.pathname)||window.claude)return;
+(()=>{if(!/\.widget\//.test(location.pathname)||window.claude)return;document.documentElement.classList.add('ub');
 const q=s=>"'"+String(s).replace(/'/g,"'\\''")+"'",B64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)},enc=t=>B64(new TextEncoder().encode(t)),dec=b=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
 const P=p=>{p=String(p);return p=='~'?'"$HOME"':p.startsWith('~/')?'"$HOME"/'+q(p.slice(2)):q(p)};
 const X='\n__UBX:';

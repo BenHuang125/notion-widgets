@@ -279,7 +279,10 @@ pages.set={w:400,h:430,html:()=>head('設定')+[['shots','截圖自動收好'],[
  p.onpointermove=e=>{if(!d)return;if(!moved&&Math.hypot(e.clientX-d[2],e.clientY-d[3])<5)return;if(!moved){moved=true;p.classList.add('drag');if(page)shut();Zhao.hush()}const[r,k]=S();Zhao.drag(Math.max(50,Math.min(onDesk?1130:1280,(e.clientX-r.left)/k-d[0])),Math.max(80,Math.min(860,(e.clientY-r.top)/k-d[1])))};
  p.onpointerup=()=>{if(!d)return;d=null;p.classList.remove('drag');if(moved){Zhao.drop();if(++pat%3==0)Zhao.say(['好，我待這邊。','這裡視野不錯。','搬家完成。'][(pat/3|0)%3],0,2600)}else page?shut():open()};
  p.onclick=e=>{if(e.detail===0)page?shut():open()}}$('pet').onpointerenter=()=>{Zhao.hold(true);if(!page&&++pat%5==0)Zhao.say(['欸，會癢。','別戳，我在看東西。','有事直接按下去。'][(pat/5|0)%3],0,3000)};$('pet').onpointerleave=()=>Zhao.hold(false);
-$('fit').addEventListener('pointermove',e=>{const r=$('s').getBoundingClientRect();Zhao.look((e.clientX-r.left)/r.width*1330,(e.clientY-r.top)/r.width*1330);const g=e.target.closest('.g');if(g){const q=g.getBoundingClientRect(),k=g.offsetWidth/q.width||1;g.style.setProperty('--mx',(e.clientX-q.left)*k+'px');g.style.setProperty('--my',(e.clientY-q.top)*k+'px')}});
+$('fit').addEventListener('pointermove',e=>{pm=e;if(!pmq){pmq=1;requestAnimationFrame(pmove)}});
+// 滑鼠每動一下只在下一格畫面處理一次；亮光用「移動」一層，不重畫玻璃
+let pm=null,pmq=0,lastG=null;function pmove(){pmq=0;const e=pm;if(!e)return;const r=$('s').getBoundingClientRect();Zhao.look((e.clientX-r.left)/r.width*1330,(e.clientY-r.top)/r.width*1330);const g=e.target.closest?.('.g');if(lastG&&lastG!=g)lastG.querySelector(':scope>.lit>i').style.transform='translate3d(-999px,-999px,0)';lastG=g;if(g){const q=g.getBoundingClientRect(),k=g.offsetWidth/q.width||1;g.querySelector(':scope>.lit>i').style.transform=`translate3d(${(e.clientX-q.left)*k}px,${(e.clientY-q.top)*k}px,0)`}}
+document.querySelectorAll('.g').forEach(g=>{const l=document.createElement('span');l.className='lit';l.innerHTML='<i></i>';const o=document.createElement('span');o.className='orb';o.innerHTML='<b></b>';g.prepend(l);g.append(o);const sz=()=>o.style.setProperty('--d',Math.ceil(Math.hypot(g.offsetWidth,g.offsetHeight))+4+'px');sz();new ResizeObserver(sz).observe(g)});
 // 偶爾冒一句，只講真的有的事；同一件一天只講一次
 let pat=0;const told1=new Set();function chatter(){if(document.hidden||page||!ready)return;const n=add(today,1),old=all().filter(x=>x.kind=='todo'&&!x.done&&x.date&&x.date<today),tm=on(n).filter(x=>x.time)[0],L=[old.length&&['old',`有 ${old.length} 件提醒過期了。要改天還是算了？`,['看一下',()=>open('plan')]],tm&&['tm'+tm.id,`明天 ${tm.time} ${tm.title}。要先查點資料嗎？`,['好啊',()=>open('web')]],nums[0]>150&&['bin',`垃圾桶 ${nums[0]} 個了。我看著很癢。`,['清一清',()=>open('clear')]],!on(today).length&&['free','今天沒排事情。難得。']].filter(x=>x&&!told1.has(today+x[0]))[0];if(L){told1.add(today+L[0]);Zhao.say(L[1],L[2],12000)}}
 setTimeout(chatter,9000);setInterval(chatter,15*6e4);Zhao.start($('ink'),$('pet'),$('say'));
@@ -297,7 +300,7 @@ async function setup(){if(LS.get('auto2'))return $('hi').close(),stick();LS.put(
  if(!bad){await new Promise(r=>setTimeout(r,1200));$('hi').close();if(await stick())return}hi(bad?'大部分設好了':'全部設好了',bad?'沒成功的那項，之後可以到「設定」再按一次。':'可以直接用了。',bad?'貼到桌面':'開始用',()=>{$('hi').close();stick()})}
 async function setLogin(v){try{await mac.login(v);LS.put('login',v?1:0);drawSet();return''}catch(e){return mac.why(e)}}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=3,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=4,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 async function checkUpd(manual){if(!window.UB||updBusy)return;updBusy=1;try{const c=await mac.getJSON(`https://api.github.com/repos/${GH}/commits?sha=calendar-desk&path=${GP}&per_page=1`,15000);const base=`https://raw.githubusercontent.com/${GH}/${c[0].sha}/${GP}/`;const v=await mac.getJSON(base+'version.json',15000);
  if(!(+v.v>VERSION)){if(manual)tell('已經是最新版了。');return}
  hi('阿照：有新版本',`${String(v.notes||'').slice(0,300)}\n\n要現在更新嗎？幾秒就好，你的行程和資料不會動到。`,'更新',()=>applyUpd(base,v))}
