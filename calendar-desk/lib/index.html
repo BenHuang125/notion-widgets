@@ -127,8 +127,6 @@ html:has(.desk),.desk{background:transparent!important}.desk header{display:none
 .cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 10px;margin:0 -2px}
 .cats button{flex:none;min-height:34px;padding:0 12px;border-radius:99px;font-size:13.5px;background:#ffffffa8;box-shadow:inset 0 0 0 1px #3b2c6617;transition:.25s}
 .cats button[aria-pressed=true]{background:var(--dp);color:#fff;box-shadow:none}
-.pi{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;flex:none;background:linear-gradient(140deg,#e4eaff,#eedffc 55%,#ffe3d6);box-shadow:inset 0 1px 0 #fff}
-.pi svg{width:19px;height:19px;fill:none;stroke:url(#ln);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .pc h3{font-size:22px;line-height:1.25;margin:6px 0 2px}
 .pc .meta{color:var(--m);font-size:14px}
 .pc .open{color:#6b4fcf;font-weight:600}
@@ -157,15 +155,38 @@ html:has(.desk),.desk{background:transparent!important}.desk header{display:none
 .mctl button:active{transform:scale(.92)}
 .mctl svg{width:19px;height:19px;fill:none;stroke:#5b3ea8;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s}
 #mload{position:absolute;inset:0;display:grid;place-items:center;color:var(--m);font-size:15px;z-index:3;background:#efedf5;transition:opacity .5s}
-.pin{position:relative;display:block;width:30px;height:34px;cursor:pointer}
-.pin i{width:30px;height:30px;border-radius:50% 50% 50% 6px;transform:rotate(-45deg);display:grid;place-items:center;background:linear-gradient(140deg,#fff,#efe8ff);box-shadow:0 0 0 1.5px #b9a6f0,0 8px 14px -6px #3b2c66a6;transition:transform .35s var(--sp),background .3s}
-.pin i svg{width:16px;height:16px;transform:rotate(45deg);fill:none;stroke:url(#ln);stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
-.pin span{position:absolute;left:36px;top:3px;font-size:12.5px;font-weight:600;padding:2px 8px;border-radius:8px;background:#ffffffe6;box-shadow:0 2px 8px -3px #3b2c6680;white-space:nowrap;opacity:0;transform:translateX(-6px);transition:.3s}
-.pin:hover span,.pin.on span{opacity:1;transform:none}
-.pin.on i{background:var(--dp);transform:rotate(-45deg) scale(1.25)}
-.pin.on i svg{stroke:#fff}
-.pin.dim{opacity:.25;pointer-events:none}
-.pin.on{animation:bob 1.6s ease-in-out infinite}
+/* 地圖標記（Google 2024 樣式：白底小圓頭針，裡面是分類顏色的圓圈＋白色圖示） */
+.gpin{position:relative;display:block;width:30px;height:38px;cursor:pointer;transition:opacity .3s}
+.gpin i{position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50% 50% 50% 50%/45% 45% 55% 55%;background:#fff;display:grid;place-items:center;box-shadow:0 3px 9px -3px #2a204a80,0 0 0 1px #2a204a14;transition:transform .35s var(--sp)}
+.gpin i::after{content:"";position:absolute;left:50%;bottom:-6px;width:10px;height:10px;background:#fff;transform:translateX(-50%) rotate(45deg);border-radius:0 0 3px 0;box-shadow:2px 2px 3px -2px #2a204a55;z-index:-1}
+.gpin i svg{width:22px;height:22px;padding:4px;border-radius:50%;background:var(--c);fill:#fff;box-sizing:border-box}
+.gpin u{position:absolute;right:-7px;top:-6px;min-width:16px;height:14px;padding:0 3px;border-radius:7px;background:#2c2640;color:#fff;font:700 9px/14px system-ui;text-decoration:none}
+.gpin u.ev{background:#fff;color:inherit;font-size:9px;box-shadow:0 1px 4px #0003;right:auto;left:-8px}
+.gpin span{position:absolute;left:34px;top:5px;font-size:12.5px;font-weight:600;color:var(--c);padding:1px 0;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 4px #fff;pointer-events:none}
+.gpin span em{font-style:normal;color:#b7791f;margin-left:5px}
+.gpin.closed{opacity:.5}.gpin.closed span{color:#7d7790}
+.gpin:hover i,.gpin.on i{transform:scale(1.22) translateY(-3px)}.gpin.on{z-index:3}.gpin.on span{color:#1f1a2e}
+.gclu{width:38px;height:38px;border-radius:50%;background:var(--c);color:#fff;font:700 14px system-ui;box-shadow:0 0 0 4px #ffffffd0,0 4px 12px -2px #2a204a80;cursor:pointer;transition:transform .25s var(--sp)}.gclu:hover{transform:scale(1.1)}
+.gmine{position:relative;display:block;width:24px;height:30px;cursor:pointer}.gmine i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#fff;box-shadow:0 3px 8px -3px #2a204a80}.gmine i svg{width:18px;height:18px;padding:3px;border-radius:50%;background:var(--c);fill:#fff;box-sizing:border-box}.gmine span{position:absolute;left:28px;top:4px;font-size:11.5px;font-weight:600;color:var(--c);white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff;pointer-events:none}
+.gpi{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;background:#fff;box-shadow:0 2px 6px -2px #2a204a55}.gpi svg{width:26px;height:26px;padding:5px;border-radius:50%;background:var(--c);fill:#fff;box-sizing:border-box}
+.ls .row.closed{opacity:.55}
+.cats button{display:inline-flex;align-items:center;gap:6px}.cats button i{display:grid}.cats button i svg{width:18px;height:18px;padding:3px;border-radius:50%;background:var(--c);fill:#fff;box-sizing:border-box}
+.cats button[aria-pressed=true] i svg{background:#fff;fill:var(--c)}
+.gtag{display:inline-flex;align-items:center;gap:5px;color:var(--c);font-weight:600}.gtag svg{width:18px;height:18px;padding:3px;border-radius:50%;background:var(--c);fill:#fff;box-sizing:border-box}
+.pc .opn{color:#2f8f46;font-weight:600}.pc .cls{color:#c2483f;font-weight:600}.pc .evl{margin-top:6px;font-size:13.5px;color:#7a4fc4}
+.rvw{margin:4px 0 10px;padding:12px 14px;border-radius:16px;background:#ffffffb8;box-shadow:inset 0 0 0 1px #3b2c6614;font-size:13.5px;display:grid;gap:6px}
+.rvw .rvh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.rvw .rvh b{font-size:20px;color:#b7791f;white-space:nowrap}.rvw .rvh span{color:var(--m);font-size:12.5px}
+.rvw ul{margin:0;padding-left:18px;display:grid;gap:3px}.rvw ul.gd li::marker{content:"＋ ";color:#2f8f46}.rvw ul.bd li::marker{content:"－ ";color:#c2483f}
+.rvw .tip{color:#7a4fc4}.rvw a{color:#5b46c9;font-size:12.5px;margin-right:8px}.rvw .u{margin-left:6px}
+.rvload{display:flex;align-items:center;gap:10px;color:var(--m)}.rvload i{width:16px;height:16px;border-radius:50%;border:2px solid #cfc3f2;border-top-color:#7a4fc4;animation:sp 1s linear infinite;flex:none}
+@keyframes ping{from{transform:scale(.4);opacity:1}to{transform:scale(1.4);opacity:0}}
+/* 地圖上的阿照說明列 */
+.mzh{position:absolute;left:12px;right:12px;top:12px;z-index:4;display:grid;grid-template-columns:34px 1fr;gap:4px 10px;padding:10px 12px;border-radius:18px;background:linear-gradient(135deg,#ffffffea,#f6efffe6);box-shadow:0 10px 26px -14px #2a204a99,inset 0 0 0 1px #ffffff;backdrop-filter:blur(14px)}
+.mzh .mav{width:34px;height:34px;grid-row:span 2;align-self:start;background:url(img/lens.webp) 0 0/1500% 100% no-repeat;transition:transform .4s var(--sp)}.mzh.busy .mav{animation:sp 2.4s linear infinite}.mzh.pop .mav{transform:scale(1.12)}
+.mzt{min-width:0;font-size:13.5px;line-height:1.45}.mzt span{display:block}
+.mzq{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.mzq button{min-height:26px;padding:0 10px;border-radius:99px;font-size:12.5px;background:#fff;box-shadow:inset 0 0 0 1px #3b2c661f;color:#5b46c9}
+.mzh form{grid-column:2;display:flex;gap:6px;margin-top:4px}.mzh input{flex:1;min-width:0;height:32px;border-radius:10px;padding:0 10px;background:#ffffffd0;box-shadow:inset 0 0 0 1px #3b2c661f;font-size:13px}
+.mzh form button{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--dp)}.mzh form svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .me-dot{width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#6f8cf5,#a583ea);box-shadow:0 0 0 3px #fff,0 0 0 4px #a583ea66;position:relative}
 .me-dot::after{content:"";position:absolute;inset:-14px;border-radius:50%;background:#a583ea38;animation:ping 2.2s ease-out infinite}
 .flow{width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px #ff9a6a,0 0 16px 4px #ff9a6a99;pointer-events:none}

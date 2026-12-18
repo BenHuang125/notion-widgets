@@ -14,14 +14,14 @@ function done(msg,ms=9000){$('act').classList.remove('on');Zhao.home();H.log?.(m
 const nav=v=>document.querySelector(`#nav [data-v="${v}"]`),vw=()=>document.querySelector('#nav .on')?.dataset.v;
 // 地圖：查店、看資料、排路線；評價交給大腦上網查
 async function findPlace(q,wantRoute){
- const CATW=[[/咖啡|cafe/i,'cafe'],[/吃|餐廳|飯|麵|美食|早午餐|小吃/,'food'],[/捷運|車站/,'metro'],[/便利|超商|7-?11|全家/,'shop'],[/停車/,'park'],[/加油/,'gas'],[/書店/,'book'],[/公園|散步/,'green']];
+ const CATW=[[/咖啡|cafe/i,'cafe'],[/吃|餐廳|飯|麵|美食|早午餐|小吃/,'food'],[/捷運|車站/,'metro'],[/便利|超商|7-?11|全家/,'conv'],[/停車/,'park'],[/加油/,'gas'],[/公園|散步/,'green']];
  let k=q.replace(/打開|開一下|地圖|阿照|幫我|請|一下|查查|查|找找|找|搜尋|看看|附近的?|有沒有|哪裡有|帶我去?|導航|路線|怎麼去|怎麼走|去|到|在哪裡?|的?評價|的?評論|地址|多遠|[，。？?!！\s]/g,'').trim();
  const cat=!k||/^(咖啡廳?|餐廳|美食|捷運站?|便利商店|超商|停車場|加油站|書店|公園)$/.test(k)?CATW.find(([r])=>r.test(q))?.[1]:null;
  if(vw()!='map')await tap(nav('map'),'打開地圖');else await go(nav('map'),'地圖');
  if(!await until(()=>$('msq')||$('mbk'),15000)){done('地圖還沒載入好（可能網路慢），等一下再叫我一次。');return}
  if(!$('msq')){await tap($('mbk'),'回到清單');await until(()=>$('msq'))}
  if(!k&&!cat){done('地圖開好了。要找哪裡，直接跟我說店名、地址，或「附近咖啡」。');return}
- let L;if(cat){const b=document.querySelector(`#mct [data-c="${cat}"]`);await tap(b,`找附近的${b?.textContent||''}`);L=await until(()=>MapWin.results().length&&$('mpl')?.querySelector('.row')?MapWin.results():null,22000)}
+ let L;if(cat){const b=document.querySelector(`#mct [data-c="${cat}"]`);if(b)await tap(b,`找附近的${b.textContent}`);else MapWin.go('',cat);L=await until(()=>MapWin.results().length&&$('mpl')?.querySelector('.row')?MapWin.results():null,22000)}
  else{await type($('msq'),k,`搜尋「${k}」`);L=MapWin.run(k);L=await L}
  const row=await until(()=>$('mpl')?.querySelector('.row'),4000);
  if(!row){done(`找不到「${k||'附近'}」。換個說法，或給我地址。`);return}
