@@ -56,7 +56,8 @@ desk ask 只用在「做到一半必須停下來等他同意」的危險步驟�
 用 `desk` 指令（在 bin/ 裡，已經在 PATH）：
 - `desk state` 看現在的狀態：你的名字、版本、今天的行程、目標、桌面資料夾、設定。**做跟行事曆有關的事前先看這個。**
 - `desk '{"do":"view","v":"month|week|day|todo|map"}'` 切換畫面
-- `desk '{"do":"add","kind":"event|todo","title":"","date":"YYYY-MM-DD","time":"HH:MM","until":"HH:MM"}'` 加行程或提醒
+- `desk '{"do":"add","kind":"event|todo","title":"","where":"地點","date":"YYYY-MM-DD","time":"HH:MM","until":"HH:MM"}'` 加行程或提醒。Ben 有講在哪裡（店名、公司、地址）就一定要填 where：桌面會自己算交通時間，出門前提醒他、地圖上也會標出來。
+- `desk '{"do":"pins","src":"IG 貼文","items":[{"n":"店名（含分店）","addr":"地址或區域"}]}'` Ben 貼連結或截圖、裡面有店家或地點時，讀出每個地點直接用這個標上地圖（會自動存進「已儲存」並查評分），不用問。連結打不開就看截圖，真的讀不到再請他貼截圖。
 - `desk '{"do":"move","title":"完全一樣的名稱","date":"原本日期","to":"新日期","time":"HH:MM"}'` 改時間
 - `desk '{"do":"remove","title":"","date":""}'`、`desk '{"do":"done","title":"","date":""}'`
 - `desk '{"do":"goal","scope":"month|year","period":"YYYY-MM 或 YYYY","text":""}'` 加目標

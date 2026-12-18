@@ -116,13 +116,13 @@ async function slip(head,text,to){if(still())return;const d=document.createEleme
  const t=to()?.getBoundingClientRect(),o=so,k=sk;if(t)await d.animate([{transform:`translateY(${-h}px)`},{transform:`translateY(${-h-26}px) rotate(-3deg)`,offset:.35},{transform:`translate(${(t.left-o.left)/k-sx+t.width/k/2-64}px,${(t.top-o.top)/k-sy}px) scale(.35)`,opacity:.4}],{duration:700,delay:200,easing:'cubic-bezier(.5,0,.3,1)',fill:'forwards'}).finished;d.remove()}
 async function addEv(x){const id=create(x);if(x.date){cur=x.date.slice(0,7);goals()}if(!still()&&x.date)hide.add(id);cal();pose('print',3000);await slip(x.date?`${md(x.date)} ${x.time||''}`:'提醒',x.title,()=>document.querySelector(`[data-e="${id}"]`)||document.querySelector(`[data-d="${x.date}"]`)||$('log'));hide.delete(id);fresh=id;cal();return id}
 async function addGoal(k,t,at){const was=[...((G[at[0]]||{})[at[1]]||[])];dirty[k]=null;putG(k,[...was,t],at);pose('print',3000);await slip(k=='gm'?'月目標':'年目標',t,()=>$(k));goals();return()=>{putG(k,was,at);goals()}}
-const fromParse=(r,d=r.date)=>({kind:r.kind=='todo'?'todo':'event',title:r.title,date:d||'',time:r.time||'',end:r.kind=='todo'?'':r.end||'',remind:r.time?(r.remind??0):0});
+const fromParse=(r,d=r.date)=>({kind:r.kind=='todo'?'todo':'event',title:r.title,where:r.where||'',date:d||'',time:r.time||'',end:r.kind=='todo'?'':r.end||'',remind:r.time?(r.remind??0):0});
 // ---------- 新增：一句話，看得懂就直接記 ----------
 const stop=()=>{if(ready)return false;tell('還在讀取之前的資料，等一下再按。');return true};
 async function put(r){const L=r.dates||[r.date],sr=L.length>1?'s'+Date.now().toString(36):'',ids=L.slice(1).map(d=>create({...fromParse(r,d),series:sr}));ids.push(await addEv({...fromParse(r,L[0]),series:sr}));return()=>ids.forEach(remove)}
 const qa=v=>{$('qa').hidden=!v;$('addb').setAttribute('aria-expanded',v);if(v){if(vw=='map')view('month');$('qi').focus({preventScroll:true})}};$('addb').onclick=()=>qa($('qa').hidden);
 $('qa').onsubmit=async e=>{e.preventDefault();const t=$('qi').value.trim();if(!t||$('qs').disabled||stop())return;$('qs').disabled=true;$('qi').value='';
- try{let r=parse(t,today,'',set.remind);if(r.kind=='month'||r.kind=='year'){tell(`加到${r.period} 的目標`);gtab(r.kind=='month'?0:1);await addGoal(r.kind=='month'?'gm':'gy',r.title,r.kind=='month'?['m',r.period]:['y',r.period])}
+ try{let r=parse(t,today,'',set.remind);{const w=t.match(/(?:在|@)\s*([^\s，,。]{2,24}?)(?:面試|開會|見面|吃飯|上課|集合|碰面|看診|$|\s)/);if(w&&r.kind!='month'&&r.kind!='year'){r.where=w[1];r.title=r.title.replace('在'+w[1],'').trim()||r.title}}if(r.kind=='month'||r.kind=='year'){tell(`加到${r.period} 的目標`);gtab(r.kind=='month'?0:1);await addGoal(r.kind=='month'?'gm':'gy',r.title,r.kind=='month'?['m',r.period]:['y',r.period])}
   else{tell(`記好了：${r.date?md(r.date)+' ':''}${r.time} ${r.title}${r.dates?`，共 ${r.dates.length} 次`:''}`);await put(r)}qa(false)}finally{$('qs').disabled=false}};
 // ---------- 檔案 ----------
 let offer=null;async function allow(){if(full)return true;if(!desk?.fs){if(offer)offer();else{openSet();$('need').scrollIntoView()}return false}const r=await desk.permissions.request(['full-access']).catch(()=>({}));await states();if(r['full-access']!='granted')openSet();return full}
@@ -191,7 +191,7 @@ function quick(t){const p=parse(t,today,'',set.remind),f=names().find(n=>t.inclu
 // 每個動作都先檢查再做；回傳說明，並留下復原方法
 async function act(a,U){const n=String(a?.title??a?.text??a?.name??'').trim().slice(0,80),hit=()=>all().find(x=>x.title==n&&(!ds(a.date)||x.date==a.date));
  switch(a?.do){
- case'add':{if(!n||!ds(a.date)&&a.kind!='todo')return'';const r={kind:a.kind=='todo'?'todo':'event',title:n,date:ds(a.date)?a.date:'',time:hm(a.time),end:hm(a.until),endDate:ds(a.end)&&a.end>a.date?a.end:'',color:[0,1,2].includes(a.color)?a.color:0,remind:hm(a.time)&&a.kind!='todo'?set.remind:0};const id=create(r);U.push(()=>remove(id));cur=(r.date||today).slice(0,7);goals();return`記好了 ${r.date?md(r.date):''} ${line(r)}`}
+ case'add':{if(!n||!ds(a.date)&&a.kind!='todo')return'';const r={kind:a.kind=='todo'?'todo':'event',title:n,where:String(a.where||'').trim().slice(0,80),date:ds(a.date)?a.date:'',time:hm(a.time),end:hm(a.until),endDate:ds(a.end)&&a.end>a.date?a.end:'',color:[0,1,2].includes(a.color)?a.color:0,remind:hm(a.time)&&a.kind!='todo'?set.remind:0};const id=create(r);U.push(()=>remove(id));cur=(r.date||today).slice(0,7);goals();return`記好了 ${r.date?md(r.date):''} ${line(r)}`}
  case'move':{const x=hit();if(!x)return'找不到：'+n;const p={};if(ds(a.to)){p.date=a.to;if(x.endDate)p.endDate=add(a.to,Math.round((day(x.endDate)-day(x.date))/864e5))}if(hm(a.time)){p.time=a.time;p.end=hm(a.until)}if(!Object.keys(p).length)return'';const o={date:x.date,endDate:x.endDate||'',time:x.time,end:x.end};save(x.id,p);U.push(()=>save(x.id,o));return`改好了 ${n}：${md(p.date||x.date)} ${p.time||x.time||''}`}
  case'remove':{const x=hit();if(!x)return'找不到：'+n;remove(x.id);U.push(()=>back(x));return'刪掉了 '+n}
  case'done':{const x=hit();if(!x)return'找不到：'+n;save(x.id,{done:true});U.push(()=>save(x.id,{done:false}));return'完成：'+n}
@@ -215,7 +215,7 @@ async function finish(r,p){const U=[],D=[];if(r.say)Zhao.type(p,r.say);if(r.pars
 const RULE=()=>`你是阿照，Ben 的 Mac 桌面助手，一支會說話的放大鏡。個性：眼睛利、反應快、有點愛碎念，偶爾吐槽一句但不酸人、不說教；正事一定先講清楚。不確定就說不確定，做錯了直接認、馬上改。講話像熟人，不用「好的！」「很高興為您」這種客服腔，不用表情符號。用台灣繁體中文，一到三句；他問知識或請你寫東西時，可以寫長一點，寫東西時不要用你自己的口氣。
 回答格式：先直接寫要說的話（純文字）。需要動作時，最後另起一行寫 @@ 接一個 JSON 陣列，例如 @@[{"do":"tidy"}]。不需要動作就不要寫 @@。只在他要求時才做動作。
 動作：
-{"do":"add","kind":"event"|"todo","title":"","date":"YYYY-MM-DD","end":"跨日才給","time":"HH:MM","until":"HH:MM","color":0|1|2}（event 行程、todo 提醒；用不到的欄位省略）
+{"do":"add","kind":"event"|"todo","title":"","where":"地點（店名或地址，有提到才給）","date":"YYYY-MM-DD","end":"跨日才給","time":"HH:MM","until":"HH:MM","color":0|1|2}（event 行程、todo 提醒；用不到的欄位省略）
 {"do":"move","title":"完全一樣的名稱","date":"原本日期","to":"新日期","time":"HH:MM","until":"HH:MM"}
 {"do":"remove"或"done","title":"完全一樣的名稱","date":"YYYY-MM-DD"}
 {"do":"goal","scope":"month"|"year","period":"YYYY-MM 或 YYYY","text":""}
@@ -409,6 +409,7 @@ async function inbox(a){const U=[];switch(a.do){
  case'say':Zhao.say(String(a.text||'').slice(0,160),'idle',8000);break;
  case'setting':if(+a.remind>=0&&+a.remind<=1440)saveSet({remind:+a.remind});break;
  case'map':closeFloat();if(page)shut();view('map');MapWin.go(String(a.q||'')).catch(e=>console.error(e));break;
+ case'pins':closeFloat();if(page)shut();view('map');MapWin.addPins(Array.isArray(a.items)?a.items.map(x=>({n:String(x?.n||'').slice(0,60),addr:String(x?.addr||'').slice(0,80)})):[],String(a.src||'').slice(0,30)).catch(e=>console.error(e));break;
  case'reload':setTimeout(()=>location.reload(),300);break;
  case'update':{const m=await checkUpd(true,true);if(a.id)await desk.fs.writeFile(CD+'/answers/'+String(a.id).replace(/[^\w]/g,''),m||'查完了','utf8').catch(()=>{});break}
  case'ask':askCard(a);break;
@@ -475,7 +476,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=20,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=21,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 // 阿照視窗裡按「更新版本」：請桌面那邊去查、去裝（只有桌面那邊能換檔案、重新整理），等它回答
@@ -553,6 +554,12 @@ async function begin(){$('hg').disabled=true;await desk.permissions.request(['fu
 async function start(){if(!full)return;try{shot=await mac.shotsOn()}catch{}drawSet();await refreshFolders();count();autoTidy();syncSoon();brain.useBrain(desk,await mac.homeDir());if(!LS.get('icon'))mac.iconSize(64).then(()=>LS.put('icon',64)).catch(e=>console.error(e));setTimeout(checkBrain,4000);if(LS.get('look')!=3)mac.wallpaper(wall()).then(r=>{LS.put('look',3);LS.put('wall',{was:r.was||LS.get('wall')?.was||''})}).catch(e=>console.error(e))}
 const told=new Set();function tick(){if(PANEL)return;const t=iso(new Date());if(t!=today){if(cur==today.slice(0,7))cur=t.slice(0,7);today=t;year();draw();goals();desk?.fs&&desk.app.dock.setIcon(icon(256)).catch(()=>{})}
  for(const x of all())if(!x.done&&x.date&&x.time){const[h,m]=x.time.split(':'),at=day(x.date).getTime()+(h*60+ +m-(x.remind||0))*6e4,k=x.id+at;if(Date.now()>=at&&Date.now()-at<9e4&&!told.has(k)){told.add(k);pose('alert',9000);Zhao.say(line(x)+'。時間差不多了。',0,30000);tell('提醒：'+line(x));if(!set.sync)desk?.notification?.show({body:line(x).slice(0,300)}).catch(()=>{})}}}
+// 出門提醒：接下來 24 小時、有寫地點的行程，算好交通時間；出門前 15 分鐘先講一次，該出門時再講一次
+window.deskTrips=()=>{const now=Date.now();return all().filter(x=>!x.done&&x.where&&x.date&&x.time).map(x=>({id:x.id,title:x.title,where:x.where,date:x.date,time:x.time,when:`${md(x.date)} ${x.time}`,at:new Date(`${x.date}T${x.time}:00`).getTime()})).filter(x=>x.at>now&&x.at-now<864e5)};
+async function tripTick(){if(PANEL||!window.UB||!full)return;let L=[];try{L=await MapWin.trips()}catch(e){console.error(e);return}const now=Date.now();
+ for(const t of L){if(!t.go)continue;const say=(k,msg)=>{const key='tpn:'+t.id+':'+k+':'+t.go;if(LS.get(key))return;LS.put(key,1);pose('alert',9000);Zhao.say(msg,['看路線',()=>{view('map');MapWin.tripRoute(t.id)}],60000);tell(msg);desk?.notification?.show({body:msg.slice(0,300)}).catch(()=>{})};
+  const hh=new Date(t.go).toTimeString().slice(0,5);if(now>=t.go-15*6e4&&now<t.go)say('soon',`${t.time}「${t.title}」在 ${t.place.n}，${t.label}約 ${t.mins} 分。${hh} 出門剛好。`);else if(now>=t.go&&now<t.at)say('go',`該出門了：${t.time}「${t.title}」，${t.label}約 ${t.mins} 分。`)}}
+setInterval(tripTick,3*6e4);setTimeout(tripTick,20000);
 setInterval(tick,20000);setInterval(autoTidy,6e5);setInterval(recount,3e4);addEventListener('focus',()=>{tick();if(full){count();refreshFolders()}if(!paused)pull()});
 function year(){const Y=+today.slice(0,4),a=day(Y+'-01-01'),t=Math.round((day(Y+1+'-01-01')-a)/864e5),g=Math.round((day(today)-a)/864e5)+1,p=Math.round(g/t*100);$('yr').innerHTML=`<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="rg"><stop offset="0" stop-color="#7d9bf4"/><stop offset=".5" stop-color="#a583ea"/><stop offset="1" stop-color="#ff9a6a"/></linearGradient></defs><circle cx="32" cy="32" r="26"/><circle cx="32" cy="32" r="26" style="stroke-dashoffset:${163.4*(1-p/100)}"/></svg><div><b>${p}%</b><small>${Y} 年剩 ${t-g} 天</small></div>`;if(0)$('yr').innerHTML=`<span>今年過了 ${p}%</span><i><u style="width:${p}%"></u></i><span>剩 ${t-g} 天</span>`}
 const fit=()=>{const w=$('wrap').clientWidth,ph=innerWidth<=720,h=innerHeight-$('wrap').getBoundingClientRect().top,W=onDesk?1180:B.W,k=ph?Math.max(.52,w/W):Math.max(.5,Math.min(w/W,h/870,1.5));$('s').style.transform=$('s2').style.transform=`translateY(${-30*k}px) scale(${k})`;$('fit').style.width=W*k+'px';$('fit').style.height=870*k+'px';if(window.UB){const r=$('wrap').getBoundingClientRect();document.documentElement.style.setProperty('--iw',Math.ceil((innerWidth-r.left)/k)+'px');document.documentElement.style.setProperty('--ih',Math.ceil((innerHeight-r.top)/k+40)+'px')}MapWin.fit(k);if(window.UB)requestAnimationFrame(()=>window.placeHandles?.())};new ResizeObserver(fit).observe($('wrap'));addEventListener('resize',fit);

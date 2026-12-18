@@ -151,28 +151,27 @@ html:has(.desk),.desk{background:transparent!important}.desk header{display:none
 .steps em{margin-left:auto;font-style:normal;color:var(--m);font-size:13px}
 .mcan{position:absolute;overflow:hidden;border-radius:20px;box-shadow:inset 0 0 0 1px #ffffff80,0 12px 30px -18px #1d1a2666}
 .mctl{position:absolute;right:12px;bottom:12px;display:grid;gap:6px;z-index:2}
-.mctl button{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#ffffffd9;backdrop-filter:blur(10px);box-shadow:0 0 0 1px #3b2c6614,0 6px 14px -6px #3b2c6680;font-size:15px;font-weight:600;transition:transform .2s var(--sp)}
+.mctl button{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(135deg,#fffffff0,#f4eefff0);backdrop-filter:blur(10px);box-shadow:inset 0 0 0 1px #fff,0 6px 14px -8px #4a2f8a;color:#7a4fc4;font-size:15px;font-weight:600;transition:transform .2s var(--sp)}
 .mctl button:active{transform:scale(.92)}
 .mctl svg{width:19px;height:19px;fill:none;stroke:#5b3ea8;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s}
 #mload{position:absolute;inset:0;display:grid;place-items:center;color:var(--m);font-size:15px;z-index:3;background:#efedf5;transition:opacity .5s}
-/* 地圖標記（Google 2024 樣式：白底小圓頭針，裡面是分類顏色的圓圈＋白色圖示） */
-.gpin{position:relative;display:block;width:30px;height:38px;cursor:pointer;transition:opacity .3s}
-.gpin i{position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50% 50% 50% 50%/45% 45% 55% 55%;background:#fff;display:grid;place-items:center;box-shadow:0 3px 9px -3px #2a204a80,0 0 0 1px #2a204a14;transition:transform .35s var(--sp)}
-.gpin i::after{content:"";position:absolute;left:50%;bottom:-6px;width:10px;height:10px;background:#fff;transform:translateX(-50%) rotate(45deg);border-radius:0 0 3px 0;box-shadow:2px 2px 3px -2px #2a204a55;z-index:-1}
-.gpin i svg{width:22px;height:22px;padding:4px;border-radius:50%;background:var(--c);fill:#fff;box-sizing:border-box}
-.gpin u{position:absolute;right:-7px;top:-6px;min-width:16px;height:14px;padding:0 3px;border-radius:7px;background:#2c2640;color:#fff;font:700 9px/14px system-ui;text-decoration:none}
-.gpin u.ev{background:#fff;color:inherit;font-size:9px;box-shadow:0 1px 4px #0003;right:auto;left:-8px}
-.gpin span{position:absolute;left:34px;top:5px;font-size:12.5px;font-weight:600;color:var(--c);padding:1px 0;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 4px #fff;pointer-events:none}
-.gpin span em{font-style:normal;color:#b7791f;margin-left:5px}
-.gpin.closed{opacity:.5}.gpin.closed span{color:#7d7790}
-.gpin:hover i,.gpin.on i{transform:scale(1.22) translateY(-3px)}.gpin.on{z-index:3}.gpin.on span{color:#1f1a2e}
-.gclu{width:38px;height:38px;border-radius:50%;background:var(--c);color:#fff;font:700 14px system-ui;box-shadow:0 0 0 4px #ffffffd0,0 4px 12px -2px #2a204a80;cursor:pointer;transition:transform .25s var(--sp)}.gclu:hover{transform:scale(1.1)}
-.gmine{position:relative;display:block;width:24px;height:30px;cursor:pointer}.gmine i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#fff;box-shadow:0 3px 8px -3px #2a204a80}.gmine i svg{width:18px;height:18px;padding:3px;border-radius:50%;background:var(--c);fill:#fff;box-sizing:border-box}.gmine span{position:absolute;left:28px;top:4px;font-size:11.5px;font-weight:600;color:var(--c);white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff;pointer-events:none}
-.gpi{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;background:#fff;box-shadow:0 2px 6px -2px #2a204a55}.gpi svg{width:26px;height:26px;padding:5px;border-radius:50%;background:var(--c);fill:#fff;box-sizing:border-box}
+/* 地圖標記（阿照風格：珍珠白玻璃圈＋金粉邊、緞面彩色球、白色線條圖示） */
+.zorb{display:block}
+.gpin{position:relative;display:block;width:38px;height:46px;cursor:pointer;transition:opacity .3s}
+.gpin i{position:absolute;left:0;top:0;width:38px;height:46px;filter:drop-shadow(0 4px 5px #4a2f8a40);transition:transform .35s var(--sp);transform-origin:50% 100%}
+.gpin i .zorb{width:38px;height:46px}
+.gpin u{position:absolute;left:26px;top:-3px;min-width:15px;padding:0 4px;border-radius:8px;background:linear-gradient(135deg,#7d9bf4,#a583ea);color:#fff;font:800 9px/15px system-ui;text-decoration:none;box-shadow:0 0 0 2px #fff}
+.gpin u.ev{left:-6px;background:#fff;color:inherit;box-shadow:0 1px 4px #0003}
+.gpin span{position:absolute;left:38px;top:7px;font-size:12.5px;font-weight:700;color:#1f1a2e;padding:2px 8px;border-radius:9px;background:linear-gradient(135deg,#ffffffee,#f6efffe8);box-shadow:0 4px 12px -6px #4a2f8a88,inset 0 0 0 1px #fff;white-space:nowrap;pointer-events:none}
+.gpin span em{font-style:normal;color:#d48a1f;margin-left:5px}
+.gpin.closed{opacity:.6}.gpin.closed span{color:#7d7790}
+.gpin:hover i,.gpin.on i{transform:scale(1.22)}.gpin.on i{filter:drop-shadow(0 0 10px #ffb3d6) drop-shadow(0 6px 8px #4a2f8a66)}.gpin.on{z-index:3}
+.gclu{position:relative;width:46px;height:46px;border-radius:50%;color:#fff;font:800 16px system-ui;background:radial-gradient(circle at 35% 30%,#fff 0,var(--l) 22%,var(--c) 100%);box-shadow:0 0 0 4px #fff,0 0 0 6px #ffc9dc,0 10px 18px -6px #4a2f8a88;cursor:pointer;transition:transform .25s var(--sp)}.gclu::after{content:"";position:absolute;left:10px;top:7px;width:13px;height:6px;border-radius:50%;background:#fff;opacity:.55;transform:rotate(-30deg)}.gclu:hover{transform:scale(1.1)}
+.gmine{position:relative;display:block;width:32px;height:38px;cursor:pointer}.gmine i{display:block;filter:drop-shadow(0 3px 4px #4a2f8a40)}.gmine i .zorb{width:32px;height:38px}.gmine span{position:absolute;left:33px;top:6px;font-size:11.5px;font-weight:700;color:#6b3fb0;padding:1px 7px;border-radius:8px;background:#ffffffe0;white-space:nowrap;pointer-events:none}
+.gpi{flex:none;display:grid;place-items:center}.gpi .zorb{width:38px;height:38px;filter:drop-shadow(0 3px 4px #4a2f8a33)}
 .ls .row.closed{opacity:.55}
-.cats button{display:inline-flex;align-items:center;gap:6px}.cats button i{display:grid}.cats button i svg{width:18px;height:18px;padding:3px;border-radius:50%;background:var(--c);fill:#fff;box-sizing:border-box}
-.cats button[aria-pressed=true] i svg{background:#fff;fill:var(--c)}
-.gtag{display:inline-flex;align-items:center;gap:5px;color:var(--c);font-weight:600}.gtag svg{width:18px;height:18px;padding:3px;border-radius:50%;background:var(--c);fill:#fff;box-sizing:border-box}
+.cats button{display:inline-flex;align-items:center;gap:5px;padding-left:4px}.cats button i{display:grid}.cats button i .zorb{width:26px;height:26px}
+.gtag{display:inline-flex;align-items:center;gap:4px;color:var(--c);font-weight:700}.gtag .zorb{width:24px;height:24px}
 .pc .opn{color:#2f8f46;font-weight:600}.pc .cls{color:#c2483f;font-weight:600}.pc .evl{margin-top:6px;font-size:13.5px;color:#7a4fc4}
 .rvw{margin:4px 0 10px;padding:12px 14px;border-radius:16px;background:#ffffffb8;box-shadow:inset 0 0 0 1px #3b2c6614;font-size:13.5px;display:grid;gap:6px}
 .rvw .rvh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.rvw .rvh b{font-size:20px;color:#b7791f;white-space:nowrap}.rvw .rvh span{color:var(--m);font-size:12.5px}
@@ -187,8 +186,9 @@ html:has(.desk),.desk{background:transparent!important}.desk header{display:none
 .mzq{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.mzq button{min-height:26px;padding:0 10px;border-radius:99px;font-size:12.5px;background:#fff;box-shadow:inset 0 0 0 1px #3b2c661f;color:#5b46c9}
 .mzh form{grid-column:2;display:flex;gap:6px;margin-top:4px}.mzh input{flex:1;min-width:0;height:32px;border-radius:10px;padding:0 10px;background:#ffffffd0;box-shadow:inset 0 0 0 1px #3b2c661f;font-size:13px}
 .mzh form button{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--dp)}.mzh form svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.me-dot{width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#6f8cf5,#a583ea);box-shadow:0 0 0 3px #fff,0 0 0 4px #a583ea66;position:relative}
-.me-dot::after{content:"";position:absolute;inset:-14px;border-radius:50%;background:#a583ea38;animation:ping 2.2s ease-out infinite}
+.me-dot{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#86a6f5 40%,#a583ea);box-shadow:0 0 0 4px #fff,0 0 0 5.5px #c9b6ff;position:relative}
+.me-dot::before{content:"✦";position:absolute;left:15px;top:-15px;color:#ffc07a;font-size:13px;text-shadow:0 0 6px #fff}
+.me-dot::after{content:"";position:absolute;inset:-16px;border-radius:50%;background:radial-gradient(circle,#a583ea40,#ec86b81a 60%,transparent 70%);animation:ping 2.4s ease-out infinite}
 .flow{width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px #ff9a6a,0 0 16px 4px #ff9a6a99;pointer-events:none}
 .stars{display:flex;align-items:center;gap:6px;font-size:14px;margin:2px 0}
 .stars b{font-size:15px}
@@ -211,7 +211,7 @@ html:has(.desk),.desk{background:transparent!important}.desk header{display:none
 #act::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#fff;margin-right:7px;vertical-align:1px;animation:pulse 1.2s infinite}
 .agent-hl{animation:hl 1s ease}
 @keyframes hl{0%,100%{box-shadow:none}30%{box-shadow:0 0 0 3px #a583ea88,0 0 24px #a583ea66}}
-#mvw{position:absolute;inset:0;background:#efedf5}.mctl{position:absolute;right:12px;bottom:12px;display:grid;gap:6px;z-index:2}
+#mvw{position:absolute;inset:0;background:#f7f3fc}.mctl{position:absolute;right:12px;bottom:12px;display:grid;gap:6px;z-index:2}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important}}
 </style><style>/* 阿照視窗（永遠在最前面）：整個視窗就是阿照的面板，其他都不顯示 */html.panel,html.panel body{background:transparent!important;overflow:hidden}html.panel #wrap,html.panel #dz,html.panel .cgrip,html.panel .cresz{display:none!important}html.panel #pn{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;transition:none!important;z-index:50}</style><style id="panel-skin">/* 阿照視窗：不透明（不透出後面視窗），配合紫粉色桌布的「流光玻璃」；動態只用 transform/opacity，交給顯示卡 */
 html.panel #pn{color:#fff;--t:#fff;--m:#e9e2ff;--x:#d6ccf3;--a:#fff;isolation:isolate;background:linear-gradient(155deg,#6c63c4 0%,#7f6ac2 34%,#9b74bd 62%,#c588b6 100%)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:inset 0 1px 0 #ffffff80,inset 0 0 0 1px #ffffff38,inset 0 -18px 40px -20px #3a2a7a66!important;border-radius:26px}
@@ -262,7 +262,7 @@ html.panel #pn .gh{background:#ffffff33!important;color:#fff;box-shadow:inset 0 
 <div id="view"><div class="sheet" id="mv0"><div class="wd"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div><div id="wk"></div></div><div id="wv" hidden></div><div class="in" id="log" hidden></div><div id="tv" hidden></div></div></div></section>
 <div id="icons"></div>
 <div id="park"><div id="chat" role="dialog" aria-label="跟阿照說話"><div id="talk" role="log" aria-live="polite"></div><div class="ex" id="ex"></div><form class="say" id="tf"><input class="in" id="ti" autocomplete="off" aria-label="跟阿照說" placeholder="跟我說要做什麼"><button class="go" id="ts">送出</button></form></div></div>
-</div><section id="map" hidden aria-label="地圖"><div class="inner" id="mi"><div class="mside" id="ms"></div></div><div class="mcan" id="mc"><div id="mvw"></div><div id="mload">地圖載入中…</div><div class="mctl"><button id="zi" aria-label="放大">＋</button><button id="zo" aria-label="縮小">－</button><button id="lo" aria-label="回到我的位置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button></div></div></section><div id="s2"><section class="g shut" id="pn" aria-label="阿照的功能"><div id="pg"></div></section>
+</div><section id="map" hidden aria-label="地圖"><div class="inner" id="mi"><div class="mside" id="ms"></div></div><div class="mcan" id="mc"><div id="mvw"></div><div id="mload">地圖載入中…</div><div class="mctl"><button id="zi" aria-label="放大">＋</button><button id="zo" aria-label="縮小">－</button><button id="lo" aria-label="回到我的位置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c.8 4.6 2.4 6.2 7 7-4.6.8-6.2 2.4-7 7-.8-4.6-2.4-6.2-7-7 4.6-.8 6.2-2.4 7-7z"/></svg></button></div></div></section><div id="s2"><section class="g shut" id="pn" aria-label="阿照的功能"><div id="pg"></div></section>
 <canvas id="ink" aria-hidden="true"></canvas><div id="act" aria-live="polite"></div><button id="pet" aria-label="打開阿照"></button>
 <div id="say" role="status"><p></p><button class="go" hidden></button><i></i><i></i></div>
 </div></div></div>
