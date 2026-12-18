@@ -11,16 +11,28 @@ const LS={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return nu
 export const loc={ll:null,acc:0,src:'',name:''};
 const KEEP=LS.get('loc2');if(KEEP?.ll)Object.assign(loc,KEEP);
 let locBusy=null;const diag=(d)=>window.deskDiag?.('loc',d);
+// 每次拿位置都記一行到 CalendarDesk/loc.log（只記來源、誤差、錯誤，不記座標），出問題時查得到
+let lastLog='';const llog=(d)=>{diag(d);const k=JSON.stringify(d);if(k==lastLog)return;lastLog=k;try{window.deskLog?.('loc.log',new Date().toLocaleString('zh-TW',{hour12:false})+' '+k)}catch{}};
+const fresh=u=>u?.ll&&Date.now()-(u.at||0)<15*60e3;
+if(fresh(window.__ubLoc))Object.assign(loc,{ll:window.__ubLoc.ll,acc:window.__ubLoc.acc,src:'gps',name:''});
+// 等 Mac 的定位送來（Übersicht 外層持續在問 Mac），最多等 ms 毫秒
+const ubWait=ms=>new Promise(ok=>{if(fresh(window.__ubLoc))return ok(window.__ubLoc);const h=()=>{if(fresh(window.__ubLoc)){clearTimeout(t);removeEventListener('ubloc',h);ok(window.__ubLoc)}},t=setTimeout(()=>{removeEventListener('ubloc',h);ok(null)},ms);addEventListener('ubloc',h)});
+const emit=()=>{LS.put('loc2',{ll:loc.ll,acc:loc.acc,src:loc.src,name:loc.name});dispatchEvent(new CustomEvent('loc',{detail:loc}))};
+const useMac=u=>{Object.assign(loc,{ll:u.ll,acc:u.acc,src:'gps',name:''});emit()};
+// Mac 的真實位置一送到就直接用（蓋過網路推算和「家」），而且之後你移動也會跟著更新
+addEventListener('ubloc',()=>{const u=window.__ubLoc;if(fresh(u)){const first=loc.src!='gps';useMac(u);if(first)llog({src:'mac',acc:Math.round(u.acc)})}else if(window.__ubLocErr)llog({src:'mac-fail',err:window.__ubLocErr})});
 export function locate(force){if(locBusy&&!force)return locBusy;return locBusy=(async()=>{
- if(LS.get('home')?.ll&&!force){Object.assign(loc,LS.get('home'),{src:'home'});return loc}
- if(window.__ubLoc){Object.assign(loc,{ll:window.__ubLoc.ll,acc:window.__ubLoc.acc,src:'gps'});diag({src:'ub',acc:Math.round(loc.acc)});LS.put('loc2',{ll:loc.ll,acc:loc.acc,src:loc.src});dispatchEvent(new CustomEvent('loc',{detail:loc}));return loc}
+ const u=await ubWait(15000);
+ if(u){useMac(u);llog({src:'mac',acc:Math.round(u.acc)});return loc}
+ const why=window.__ubLocErr||'Mac 15 秒內沒有給位置';
+ const home=LS.get('home');if(home?.ll){Object.assign(loc,home,{src:'home'});llog({src:'home',why});emit();return loc}
  const geo=await new Promise(ok=>{if(!navigator.geolocation)return ok(null);const t=setTimeout(()=>ok(null),6000);try{navigator.geolocation.getCurrentPosition(p=>{clearTimeout(t);ok(p)},()=>{clearTimeout(t);ok(null)},{enableHighAccuracy:true,timeout:6000,maximumAge:120000})}catch{ok(null)}});
- if(geo){Object.assign(loc,{ll:[geo.coords.longitude,geo.coords.latitude],acc:geo.coords.accuracy,src:'gps'});diag({src:'gps',acc:Math.round(loc.acc)})}
+ if(geo){Object.assign(loc,{ll:[geo.coords.longitude,geo.coords.latitude],acc:geo.coords.accuracy,src:'gps',name:''});llog({src:'page',acc:Math.round(loc.acc),why})}
  else{const cli=await mac.which('CoreLocationCLI').catch(()=>'');let got=false;
-  if(cli)try{const t=await mac.run(cli,['-format','%latitude %longitude %h_accuracy'],null,15000),[a,b,c]=t.trim().split(/\s+/).map(Number);if(isFinite(a)&&isFinite(b)){Object.assign(loc,{ll:[b,a],acc:c||50,src:'cli'});got=true}}catch(e){diag({cli:String(e.message).slice(0,80)})}
+  if(cli)try{const t=await mac.run(cli,['-format','%latitude %longitude %h_accuracy'],null,15000),[a,b,c]=t.trim().split(/\s+/).map(Number);if(isFinite(a)&&isFinite(b)){Object.assign(loc,{ll:[b,a],acc:c||50,src:'cli',name:''});got=true}}catch(e){llog({cli:String(e.message).slice(0,80)})}
   if(!got)for(const u of['https://ipapi.co/json/','https://ipwho.is/'])try{const j=await mac.getJSON(u,8000),la=+(j.latitude??j.lat),lo=+(j.longitude??j.lon);if(isFinite(la)&&isFinite(lo)){Object.assign(loc,{ll:[lo,la],acc:3000,src:'ip',name:j.city||''});got=true;break}}catch{}
-  diag({src:loc.src,got})}
- LS.put('loc2',{ll:loc.ll,acc:loc.acc,src:loc.src,name:loc.name});dispatchEvent(new CustomEvent('loc',{detail:loc}));return loc})().finally(()=>{setTimeout(()=>locBusy=null,60000)})}
+  llog({src:got?loc.src:'none',why})}
+ emit();return loc})().finally(()=>{setTimeout(()=>locBusy=null,60000)})}
 export function setHome(ll,name){LS.put('home',{ll,acc:20,name});Object.assign(loc,{ll,acc:20,src:'home',name});dispatchEvent(new CustomEvent('loc',{detail:loc}));meM?.setLngLat(ll)}
 export function clearHome(){localStorage.removeItem('home');return locate(true)}
 const where=()=>loc.src=='gps'||loc.src=='cli'?`已定位 · 誤差 ${Math.round(loc.acc)} 公尺`:loc.src=='home'?'用你指定的位置':loc.src=='ip'?`大概在${loc.name||'附近'}（網路推算）`:'還不知道你在哪';
@@ -90,13 +102,13 @@ function style(tiles){const W=['interpolate',['exponential',1.6],['zoom']],F=['N
  {id:'place',type:'symbol',source:'o','source-layer':'place',filter:['in',['get','class'],['literal',['city','town','suburb','quarter','neighbourhood','village']]],layout:{'text-field':NAME,'text-font':F,'text-size':['match',['get','class'],'city',16,'town',14,13],'text-max-width':7},paint:{'text-color':'#3d3850','text-halo-color':'#fff','text-halo-width':1.8}}]}}
 export function load(){return ready??=(async()=>{const V='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl';await Promise.all([css(V+'.css'),js(V+'.js')]);lib=window.maplibregl;
  const cache=new Map();lib.addProtocol('mac',async p=>{const u=p.url.slice(6);if(cache.has(u))return{data:cache.get(u)};const b=await mac.getBin(u);const d=b.buffer;if(cache.size>600)cache.delete(cache.keys().next().value);cache.set(u,d);return{data:d}});
- const tj=await mac.getJSON('https://tiles.openfreemap.org/planet',15000);if(!loc.ll)await locate();
+ const tj=await mac.getJSON('https://tiles.openfreemap.org/planet',15000);if(!loc.ll)await Promise.race([locate(),new Promise(r=>setTimeout(r,4000))]);
  map=new lib.Map({container:'mvw',style:style(tj.tiles.map(t=>'mac://'+t)),center:loc.ll||[121.565,25.033],zoom:loc.ll?15.4:11,dragRotate:false,pitchWithRotate:false,touchPitch:false,maxPitch:0,attributionControl:{compact:true},localIdeographFontFamily:'"PingFang TC","Heiti TC",sans-serif'});
  map.on('error',e=>window.deskDiag?.('map',{e:String(e.error?.message||e).slice(0,120)}));await new Promise(r=>map.once('load',r));
  const me=document.createElement('div');me.className='me-dot';meM=new lib.Marker({element:me}).setLngLat(loc.ll||[0,0]).addTo(map);if(!loc.ll)me.style.display='none';
  addEventListener('loc',()=>{if(!loc.ll)return;me.style.display='';meM.setLngLat(loc.ll);const t=$('mloc');if(t)t.textContent=where()});
  $('mload').style.opacity=0;setTimeout(()=>$('mload').hidden=true,500);listPane();rows('搜尋店名、地址，或點上面的分類。');return map})().catch(e=>{$('mload').textContent='地圖沒有載入成功：'+String(e.message).slice(0,80);ready=null;throw e})}
-const goMe=async()=>{await locate();if(loc.ll)map?.flyTo({center:loc.ll,zoom:16,duration:1100})};
+const goMe=async()=>{await locate(true);if(loc.ll)map?.flyTo({center:loc.ll,zoom:16,duration:1100})};
 // ---------- 貼在行事曆右邊那塊（地圖本身不放進縮放的畫面，滑鼠才點得準） ----------
 const AX=288,AY=124;
 export function fit(k=K){K=k;box=$('map');Object.assign(box.style,{left:AX*K+'px',top:(AY-30)*K+'px',width:762*K+'px',height:740*K+'px'});$('mi').style.transform=`scale(${K})`;Object.assign($('mc').style,{left:290*K+'px',top:0,width:472*K+'px',height:740*K+'px'});map?.resize()}
@@ -105,4 +117,4 @@ export function hide(){$('map').hidden=true}
 export const current=()=>sel,results=()=>list;
 export function info(p){p=p||sel;if(!p)return null;const t=p.t||{};return{n:p.n,cat:CAT[p.c][0],addr:addr(t),dist:p.d?fmt(p.d):'',walk:p.d?mins(walk(p.d)):'',hours:HRS(t.opening_hours),ll:p.ll}}
 $('zi').onclick=()=>map?.zoomIn();$('zo').onclick=()=>map?.zoomOut();$('lo').onclick=goMe;
-setTimeout(()=>locate().catch(()=>{}),3000);addEventListener('ubloc',()=>{if(loc.src!='home'){locBusy=null;locate(true).catch(()=>{})}});
+setTimeout(()=>locate().catch(()=>{}),3000);

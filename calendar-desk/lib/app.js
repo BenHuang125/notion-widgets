@@ -43,7 +43,7 @@ const LS={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return nu
 const PANEL=!!window.UBPANEL;
 // 只記哪一步成功或失敗，不記檔名以外的內容
 const diag=(k,d)=>{const s=JSON.stringify(d).replace(/\d{4,}/g,'#');if(!db||LS.get('dg'+k)==s)return;LS.put('dg'+k,s);q('dg'+k,()=>db.doc('diag/'+k).set({at:Date.now(),...d}))};
-window.deskDiag=(k,d)=>diag(k,d);
+window.deskDiag=(k,d)=>diag(k,d);window.deskLog=(f,line)=>{if(!window.UB||PANEL)return;const P='~/Library/Application Support/CalendarDesk/'+f;desk.fs.appendFile(P,line+'\n','utf8').catch(()=>{})};
 let pb=false;async function paint(){if(window.UB||!full||pb||!real)return;pb=true;const did=LS.get('painted')||{};for(const n of real){const o=look(n),s='5'+has(n)+(o.img||'').length+JSON.stringify({...o,img:(o.img||'').slice(-40)});if(did[n]==s)continue;try{await mac.folderIcon(n,await png(o,has(n)));did[n]=s;LS.put('painted',did)}catch(e){console.error(e);$('am').textContent=mac.why(e);diag('paint',{n,error:String(e?.message||e).slice(0,200)});break}}pb=false;if(real.every(n=>did[n]?.startsWith('5')))diag('paint',{ok:real.length})}
 const DOTS={0:'#b09bda',330:'#8fa8e8',300:'#7fc0dc',45:'#dd93c6',80:'#eaa58f'};
 function design(){const o=look(pick),L=[...new Set([...names(),...Object.keys(fo)])];if(!L.includes(pick))L.unshift(pick);$('fb').innerHTML=folder(o,true);
@@ -352,7 +352,7 @@ window.placeHandles=()=>placeHandles();function calHandles(){if(!window.UB||$('c
  const drag=(el,fn)=>el.addEventListener('pointerdown',e=>{if(e.button)return;const b0=cur();if(!b0)return;e.preventDefault();el.setPointerCapture(e.pointerId);document.body.classList.add('moving');const x0=e.clientX,y0=e.clientY;
   const mv=ev=>{const b=fn(b0,ev.clientX-x0,ev.clientY-y0);at=JSON.stringify(b);desk.window.setBounds(b);requestAnimationFrame(placeHandles)},up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up);document.body.classList.remove('moving');LS.put('calBox',cur());fit()};
   el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)});
- drag(g,(b,dx,dy)=>({...b,x:Math.round(Math.max(-b.width+120,Math.min(innerWidth-120,b.x+dx))),y:Math.round(Math.max(0,Math.min(innerHeight-80,b.y+dy)))}));
+ drag(g,(b,dx,dy)=>clampCal({...b,x:b.x+dx,y:b.y+dy}));
  drag(z,(b,dx)=>{const w=Math.round(Math.max(500,Math.min(innerWidth-b.x,b.width+dx)));return{...b,width:w,height:Math.round(w*870/1180)}})}
 // ---------- 浮動聊天視窗：永遠在所有視窗最上面（Mac 原生小視窗），可以貼上、拖進圖片 ----------
 const LIBD=()=>wsAbs.replace('/CalendarDesk/brain','/Übersicht/widgets/calendar-desk.widget/lib');
@@ -472,7 +472,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=17,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=18,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 // 阿照視窗裡按「更新版本」：請桌面那邊去查、去裝（只有桌面那邊能換檔案、重新整理），等它回答
@@ -531,8 +531,13 @@ const WIN={titleBarStyle:'hiddenInset',dragHeight:48,trafficLightPosition:{x:18,
 async function stick(){const want=!!(LS.get('desk')&&full&&over);let r;try{r=await desk.window.setOptions(want?STICK:WIN)}catch(e){console.error(e);if(want){LS.put('desk',0);note('沒辦法貼到桌面：'+String(e.message).slice(0,80));await desk.window.setOptions(WIN).catch(()=>{})}return false}
  if(r?.reloading)return true;if(r?.applied=='next_open'){setTimeout(stick,3000);return false}onDesk=want;document.body.classList.toggle('desk',want);icons();if(want){await desk.window.setVisibleOnAllWorkspaces(true).catch(()=>{});await seat()}fit();drawSet();return false}
 // 貼齊桌面左邊，右邊留給真的檔案和資料夾
-let at='';async function seat(){if(!onDesk)return;try{const L=await desk.screen.getAllDisplays(),w=(L.find(d=>d.bounds.x==0&&d.bounds.y==0)||L[0]).workArea,k=Math.min(w.width*.8/1180,w.height/870);let b={x:w.x,y:w.y,width:Math.round(1180*k),height:Math.round(870*k)};const cb=window.UB&&LS.get('calBox');if(cb){const W2=Math.max(500,Math.min(cb.width,w.width)),H2=Math.round(W2*870/1180);b={x:Math.max(w.x-W2+120,Math.min(cb.x,w.x+w.width-120)),y:Math.max(w.y,Math.min(cb.y,w.y+w.height-80)),width:W2,height:H2}}const s=JSON.stringify(b);if(s==at)return;await desk.window.setBounds(b);at=s;tuck()}catch(e){console.error(e)}}
-setInterval(seat,15000);
+let at='',scrKey='';
+// 行事曆能放的範圍：拖曳和自動擺放用同一條規則（上緣只讓開選單列，不再把 Dock 算進去）
+const calTop=()=>Math.max(0,Math.min(40,screen.availTop??0));
+function clampCal(b){return{...b,x:Math.round(Math.max(-b.width+120,Math.min(innerWidth-120,b.x))),y:Math.round(Math.max(calTop(),Math.min(innerHeight-80,b.y)))}}
+// 自動擺放：只在一開始、或螢幕大小真的變了（接上外接螢幕等）才做；平常照你拖好的位置不動
+async function seat(){if(!onDesk)return;const key=innerWidth+'x'+innerHeight;if(at&&key==scrKey)return;try{const L=await desk.screen.getAllDisplays(),w=(L.find(d=>d.bounds.x==0&&d.bounds.y==0)||L[0]).workArea,k=Math.min(w.width*.8/1180,w.height/870);let b={x:w.x,y:Math.max(calTop(),w.y),width:Math.round(1180*k),height:Math.round(870*k)};const cb=window.UB&&LS.get('calBox');if(cb){const W2=Math.max(500,Math.min(cb.width,innerWidth));b=clampCal({x:cb.x,y:cb.y,width:W2,height:Math.round(W2*870/1180)})}const s=JSON.stringify(b);scrKey=key;if(s==at)return;await desk.window.setBounds(b);at=s;tuck()}catch(e){console.error(e)}}
+setInterval(seat,15000);addEventListener('resize',()=>setTimeout(seat,300));
 // 別的視窗永遠在前面：我們一被點到，立刻把原本在前面的推回來。推不動就等手離開再讓位
 let yt;const yieldTo=()=>{if(window.UB)return;clearTimeout(yt);yt=setTimeout(()=>{const a=document.activeElement;if(onDesk&&document.hasFocus()&&!page&&!document.querySelector('dialog[open]')&&!(a?.isContentEditable||a?.tagName=='INPUT'))mac.front(JSON.parse(at),'hand').catch(()=>{})},700)};
 let thru=null;const SOLID='#cal,#pn,#pet,#say,#map,dialog,#note,.slip,#act,#dz .f,.cgrip,.cresz';let ubSolid=null,ubDown=false;addEventListener('pointerdown',()=>{ubDown=true},true);addEventListener('pointerup',()=>{ubDown=false},true);

@@ -10,16 +10,19 @@ export const render = () => (
 );
 export const init = () => {
   const frame = () => document.getElementById(ID);
+  // 持續跟著 Mac 的定位（移動時也會更新）；拿不到時把原因一起告訴畫面，方便查
+  let last = null, err = '';
+  const post = () => { const f = frame(); if (!f || !f.contentWindow) return; f.contentWindow.postMessage(last ? { ub: 'loc', loc: last } : { ub: 'loc', err }, '*'); };
   const where = () => {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition((p) => {
-      const f = frame(); if (!f || !f.contentWindow) return;
-      f.contentWindow.postMessage({ ub: 'loc', loc: { ll: [p.coords.longitude, p.coords.latitude], acc: p.coords.accuracy || 50 } }, '*');
-    }, () => {}, { enableHighAccuracy: true, timeout: 20000, maximumAge: 300000 });
+    if (!navigator.geolocation) { err = '這個桌面層不支援定位'; post(); return; }
+    const ok = (p) => { last = { ll: [p.coords.longitude, p.coords.latitude], acc: p.coords.accuracy || 50 }; err = ''; post(); };
+    const bad = (e) => { err = ['', 'Mac 拒絕給位置（定位權限）', 'Mac 找不到位置', 'Mac 定位逾時'][e && e.code] || String((e && e.message) || '定位失敗'); if (!last) post(); };
+    if (window.__cdWatch == null) window.__cdWatch = navigator.geolocation.watchPosition(ok, bad, { enableHighAccuracy: true, timeout: 30000, maximumAge: 60000 });
+    navigator.geolocation.getCurrentPosition(ok, bad, { enableHighAccuracy: true, timeout: 30000, maximumAge: 60000 });
   };
   window.addEventListener('message', (e) => {
     const d = e.data || {};
-    if (d.ub === 'ready') where();
+    if (d.ub === 'ready') { if (last || err) post(); where(); }
     if (d.ub === 'booted') { clearTimeout(window.__cdDog); window.__cdDog = null; }
     // 畫面裡的滑鼠 Übersicht 看不到（它只看外層），所以由畫面告訴它：在行事曆、阿照、資料夾、按鈕上 → 可以點；在透明的地方 → 讓給桌面
     if (d.ub === 'hover') { try { window.webkit.messageHandlers.uebersicht.postMessage(d.solid ? 'widgetEnter' : 'widgetLeave'); } catch (err) {} }
