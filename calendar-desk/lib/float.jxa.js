@@ -5,7 +5,7 @@
 // 桌面那邊寫 float.cmd（「序號\tshow\tx\ty\t頁面\t話」或「序號\thide」），這裡每 0.1 秒看一次，做完寫 float.ack、float.state。
 ObjC.import('Cocoa');
 ObjC.import('WebKit');
-var WIN = null, WV = null, APP = null, DIR = '', last = '', alpha = 0, want = 0, n = 0;
+var WIN = null, WV = null, APP = null, DIR = '', BASE = '', last = '', alpha = 0, want = 0, n = 0;
 function rd(p) { const s = $.NSString.stringWithContentsOfFileEncodingError(p, $.NSUTF8StringEncoding, null); return (!s || s.isNil()) ? '' : s.js; }
 function wr(p, t) { $(t).writeToFileAtomicallyEncodingError(p, true, $.NSUTF8StringEncoding, null); }
 function place(x, y) {
@@ -17,8 +17,9 @@ function handle(c) {
   const a = c.split('\t'), seq = a[0], kind = a[1];
   if (kind === 'show') {
     if (a[2] !== 'keep') place(Number(a[2]) || 200, Number(a[3]) || 200);
-    const pg = JSON.stringify(a[4] || 'home'), q = JSON.stringify(a.slice(5).join('\t') || '');
-    WV.evaluateJavaScriptCompletionHandler('window.panelShow?panelShow(' + pg + ',' + q + '):(window.__ps=[' + pg + ',' + q + '])', null);
+    // 要打開哪一頁、要說什麼：改網址 # 後面那段告訴畫面（同一頁不會重新載入）。
+    // 不用 evaluateJavaScript：它在 JXA 裡會在回呼時把整個視窗程式弄當掉（float-err.log：null is not an object (evaluating 'APP.run')）。
+    WV.loadRequest($.NSURLRequest.requestWithURL($.NSURL.URLWithString(BASE + '#cd=' + encodeURIComponent(JSON.stringify([seq, a[4] || 'home', a.slice(5).join('\t') || ''])))));
     if (want === 0) { WIN.alphaValue = alpha = 0; }
     WIN.orderFrontRegardless; WIN.makeKeyWindow; APP.activateIgnoringOtherApps(true); WIN.makeFirstResponder(WV);
     want = 1; wr(DIR + '/float.state', 'shown');
@@ -35,7 +36,7 @@ function tick() {
 }
 ObjC.registerSubclass({ name: 'CDTick', methods: { 'tick:': { types: ['void', ['id']], implementation: function () { tick(); } } } });
 function run(argv) {
-  const url = argv[0]; DIR = argv[1];
+  const url = argv[0]; DIR = argv[1]; BASE = url.split('#')[0];
   APP = $.NSApplication.sharedApplication;
   APP.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
   // 選單：沒有它，網頁裡的 ⌘V 貼上不會動
