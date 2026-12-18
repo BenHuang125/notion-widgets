@@ -54,7 +54,7 @@ async function search(q){const c=(loc.ll||map.getCenter().toArray());const j=awa
 const key=n=>String(n).toLowerCase().replace(/[\s·・,，.。()（）'"\-–—]/g,'');
 function uniq(L){const out=[];for(const p of L){if(out.some(o=>o.id==p.id||key(o.n)==key(p.n)&&dist(o.ll,p.ll)<400))continue;out.push(p)}return out}
 async function details(p){if(p.more||!p.osm)return p;try{const T={N:'node',W:'way',R:'relation'}[p.osm[0]]||'node',j=await mac.getJSON(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(`[out:json];${T}(${p.osm[1]});out tags;`)}`,12000);Object.assign(p.t,j.elements?.[0]?.tags||{});p.c=kindOf(p.t)}catch{}p.more=1;return p}
-const HRS=s=>String(s||'').replace(/Mo/g,'一').replace(/Tu/g,'二').replace(/We/g,'三').replace(/Th/g,'四').replace(/Fr/g,'五').replace(/Sa/g,'六').replace(/Su/g,'日').replace(/PH/g,'國定假日').replace(/off/g,'公休').replace(/;\s*/g,'；');
+const HRS=s=>String(s||'').replace(/^24\/7$/,'每天 24 小時').replace(/Mo/g,'一').replace(/Tu/g,'二').replace(/We/g,'三').replace(/Th/g,'四').replace(/Fr/g,'五').replace(/Sa/g,'六').replace(/Su/g,'日').replace(/PH/g,'國定假日').replace(/off/g,'公休').replace(/;\s*/g,'；');
 // 距離、走路：太遠就不算走路時間
 const far=d=>d>2e4,howFar=p=>!p.d?'':far(p.d)?fmt(p.d):`${fmt(p.d)} · 走路 ${mins(walk(p.d))}`;
 // 營業狀態、連鎖名、評分（評分是阿照上網查到的，存在這台電腦）
@@ -151,8 +151,9 @@ export async function go(q,cat){if(!map)await load();if(!$('mpl'))listPane();str
  strip.say(cat?`正在找你附近的${LB(cat)}…`:`正在找「${q}」…`,'think');rows('找找看…');mapLog(cat?`找附近的${LB(cat)}`:`找「${q}」`);
  let L=[];try{L=cat?await nearby(cat):await search(q)}catch(e){rows('連不上地圖資料：'+String(e.message).slice(0,60));strip.say('地圖資料連不上，等一下再試。','sorry');return[]}
  showList(L);strip.quick();if(!list.length){strip.say(cat?`附近找不到${LB(cat)}。`:`找不到「${q}」。換個說法，或給我地址。`,'sorry');return list}
- const k=key(core||q),top=list[0],exact=!cat&&(list.length==1||key(top.n).includes(k)||k.includes(key(top.n)));
- if(exact){strip.say(`找到「${top.n}」${top.d?`，${howFar(top)}`:''}。資料放在左邊，評論我正在查。`,'yay');await place(top)}
+ // 指定一間：名字對得上就直接打開（7-11／統一超商＝7-ELEVEN；「慶豐門市」這種分店名對上也算）
+ const AL=x=>key(x).replace(/7-?11|統一超商/g,'7eleven').replace(/7-?eleven/g,'7eleven').replace(/全家便利商店/g,'全家'),k=AL(core||q),top=list[0],tn=AL(top.n),br=k.replace(/^(7eleven|全家|萊爾富|ok|星巴克|路易莎|麥當勞|肯德基|摩斯)/,''),hit=n=>{const t=AL(n);return t.includes(k)||k.includes(t)||br.length>=2&&t.includes(br)},best=cat?null:list.length==1?top:list.find(p=>hit(p.n)),exact=!!best;
+ if(exact){strip.say(`找到「${best.n}」${best.d?`，${howFar(best)}`:''}。資料放在左邊，評論我正在查。`,'yay');await place(best)}
  else{strip.say(`找到 ${list.length} 個${cat?LB(cat):''}，最近的是「${top.n}」${top.d?`（${fmt(top.d)}）`:''}。`,'yay');ratings(list)}
  return list}
 export const run=go;
