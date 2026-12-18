@@ -9,6 +9,7 @@ rm -rf $R/calendar-desk; mkdir -p $R/calendar-desk/lib/img
 cp $SRC/ub/index.jsx $R/calendar-desk/index.jsx
 for f in index.html app.js art.js brain.js mac.js panel.js parse.js zhao.js map.js agent.js forms.js ub.js; do cp $SRC/$f $R/calendar-desk/lib/$f; done
 cp $SRC/img/*.webp $R/calendar-desk/lib/img/
+cp -R $SRC/brain $R/calendar-desk/lib/brain
 cd $R/calendar-desk
 python3 - "$V" "$NOTES" <<'P'
 import json,os,sys
