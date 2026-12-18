@@ -1,5 +1,5 @@
-// 阿照的聊天視窗：一個永遠浮在所有視窗最上面的小視窗（Mac 內建的 JavaScript for Automation 做的原生視窗）。
-// 裡面放的是桌面工具自己的聊天頁（float.html）。有「編輯」選單，所以 ⌘C、⌘V（含貼上截圖）、⌘A、⌘Z 都能用。
+// 阿照的視窗：一個永遠浮在所有視窗最上面的小視窗（Mac 內建的 JavaScript for Automation 做的原生視窗）。
+// 裡面放的是桌面工具的阿照介面（index.html?panel=1：選單、聊天、更新、設定）。有「編輯」選單，所以 ⌘C、⌘V（含貼上截圖）、⌘A、⌘Z 都能用。
 // 用法：osascript -l JavaScript float.jxa.js <x> <y> <網址>
 ObjC.import('Cocoa');
 ObjC.import('WebKit');
@@ -21,7 +21,7 @@ function run(argv) {
   editItem.setSubmenu(edit);
   app.mainMenu = bar;
   // 視窗：透明標題列、可拖可縮放、浮在最上面、每個桌面都看得到
-  const W = 420, H = 640;
+  const W = 440, H = 660;
   const scr = $.NSScreen.mainScreen.frame;
   const fx = Math.max(0, Math.min(x, scr.size.width - W)), fy = Math.max(0, Math.min(scr.size.height - y - H, scr.size.height - H));
   const mask = $.NSWindowStyleMaskTitled | $.NSWindowStyleMaskClosable | $.NSWindowStyleMaskResizable | $.NSWindowStyleMaskFullSizeContentView;
@@ -36,6 +36,8 @@ function run(argv) {
   win.collectionBehavior = $.NSWindowCollectionBehaviorCanJoinAllSpaces | $.NSWindowCollectionBehaviorFullScreenAuxiliary;
   win.minSize = $.NSMakeSize(340, 420);
   win.releasedWhenClosed = false;
+  // 藏起左上角紅黃綠三顆鈕（會蓋到阿照的頭像）；關視窗用介面右上的 × 或 Esc
+  [$.NSWindowCloseButton, $.NSWindowMiniaturizeButton, $.NSWindowZoomButton].forEach(b => { const v = win.standardWindowButton(b); if (v && !v.isNil()) v.hidden = true; });
   const cfg = $.WKWebViewConfiguration.alloc.init;
   const wv = $.WKWebView.alloc.initWithFrameConfiguration(win.contentView.bounds, cfg);
   wv.setValueForKey(false, 'drawsBackground');

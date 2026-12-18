@@ -192,7 +192,7 @@ html:has(.desk),.desk{background:transparent!important}.desk header{display:none
 @keyframes hl{0%,100%{box-shadow:none}30%{box-shadow:0 0 0 3px #a583ea88,0 0 24px #a583ea66}}
 #mvw{position:absolute;inset:0;background:#efedf5}.mctl{position:absolute;right:12px;bottom:12px;display:grid;gap:6px;z-index:2}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important}}
-</style></head><body>
+</style><style>/* 阿照視窗（永遠在最前面）：整個視窗就是阿照的面板，其他都不顯示 */html.panel,html.panel body{background:transparent!important;overflow:hidden}html.panel #wrap,html.panel #dz,html.panel .cgrip,html.panel .cresz{display:none!important}html.panel #pn{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;transition:none!important;z-index:50}</style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><linearGradient id="ln" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21"><stop offset="0" stop-color="#4f7cf0"/><stop offset=".4" stop-color="#9459e0"/><stop offset=".72" stop-color="#e65a9c"/><stop offset="1" stop-color="#ff8347"/></linearGradient></svg><header><h1>日曆紙書桌</h1><span id="sync"></span><button class="btn" id="b-art">設計資料夾</button><button class="btn" id="b-set">設定</button></header>
 <div id="note" role="status" hidden></div>
 <div id="phone"></div>

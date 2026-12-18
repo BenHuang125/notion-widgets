@@ -1,6 +1,8 @@
 // 在 Übersicht 裡跑的時候用：把「指令、檔案、資料」接到 Übersicht 自己的指令通道（POST /run/），
 // 讓同一套畫面和功能不用改就能貼在桌面層。在 Claude 的 App 裡這個檔什麼都不做。
 (()=>{if(!/\.widget\//.test(location.pathname)||window.claude)return;document.documentElement.classList.add('ub');
+// 阿照的介面視窗（永遠在最前面的那個）：同一套程式，只顯示阿照的面板
+const PANEL=/[?&]panel=1/.test(location.search);window.UBPANEL=PANEL;if(PANEL)document.documentElement.classList.add('panel');
 const q=s=>"'"+String(s).replace(/'/g,"'\\''")+"'",B64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)},enc=t=>B64(new TextEncoder().encode(t)),dec=b=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
 const P=p=>{p=String(p);return p=='~'?'"$HOME"':p.startsWith('~/')?'"$HOME"/'+q(p.slice(2)):q(p)};
 const X='\n__UBX:';
@@ -53,11 +55,16 @@ const desktop={install:{state:async()=>'installed',request:async()=>'installed',
  notification:{show:async({body})=>{await sh(`/usr/bin/osascript -e ${q('display notification '+JSON.stringify(String(body).slice(0,300))+' with title "阿照"')}`)}},tray:{set:async()=>false,remove:async()=>{}},ub:true};
 // ---- 資料：存在這台 Mac 的一個檔案裡（原本存在 Claude 的資料庫） ----
 const DIR='~/Library/Application Support/CalendarDesk',FILE=DIR+'/db.json';let D={},subs=[],wt=null,loaded=null;
-const load=()=>loaded||=(async()=>{try{D=JSON.parse(await fs.readFile(FILE,'utf8'))}catch{D={}}})();
-const save=()=>{clearTimeout(wt);wt=setTimeout(async()=>{await fs.mkdir(DIR,{recursive:true}).catch(()=>{});const t=FILE+'.tmp';await fs.writeFile(t,JSON.stringify(D));await fs.rename(t,FILE)},250)};
+// 桌面和阿照的介面視窗會同時開著，共用這個檔：改之前先讀最新的、只改自己那一筆、立刻寫回；別人改了（檔案時間變了）就重讀、重畫
+let M=0,chain=Promise.resolve();const mt=async()=>{try{return(await fs.stat(FILE)).mtimeMs}catch{return 0}};
+const read=async()=>{try{D=JSON.parse(await fs.readFile(FILE,'utf8'))}catch{D=D||{}}M=await mt()};
+const load=()=>loaded||=read();
+const save=()=>{};
 const fire=p=>subs.forEach(s=>{if(s.p==p||p.startsWith(s.c+'/'))s.f()});
+const write=op=>chain=chain.then(async()=>{await load();if(await mt()!=M)await read();const p=op();await fs.mkdir(DIR,{recursive:true}).catch(()=>{});const t=FILE+'.'+Math.random().toString(36).slice(2)+'.tmp';await fs.writeFile(t,JSON.stringify(D));await fs.rename(t,FILE);M=await mt();if(p)fire(p)});
+setInterval(async()=>{if(!loaded)return;const m=await mt();if(m&&m!=M){await read();subs.forEach(x=>x.f())}},2000);
 const clone=v=>v==null?v:JSON.parse(JSON.stringify(v)),mg=(a,b)=>{for(const k in b)if(b[k]&&typeof b[k]=='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]=='object'&&!Array.isArray(a[k]))mg(a[k],b[k]);else a[k]=b[k];return a};
-const db={doc:p=>({get:async()=>{await load();return{exists:p in D,data:()=>clone(D[p])}},set:async d=>{await load();D[p]=clone(d);save();fire(p)},update:async d=>{await load();if(!(p in D))throw new Error('not-found: '+p);mg(D[p],clone(d));save();fire(p)},delete:async()=>{await load();delete D[p];save();fire(p)},
+const db={doc:p=>({get:async()=>{await load();return{exists:p in D,data:()=>clone(D[p])}},set:async d=>write(()=>{D[p]=clone(d);return p}),update:async d=>{let miss=false;await write(()=>{if(!(p in D)){miss=true;return}mg(D[p],clone(d));return p});if(miss)throw new Error('not-found: '+p)},delete:async()=>write(()=>{delete D[p];return p}),
   onSnapshot:(n,err)=>{const s={p,f:()=>n({exists:p in D,data:()=>clone(D[p]),metadata:{fromCache:false}})};subs.push(s);load().then(s.f,err);return()=>subs.splice(subs.indexOf(s),1)}}),
  collection:c=>({onSnapshot:(n,err)=>{const s={c,f:()=>n({docs:Object.keys(D).filter(k=>k.startsWith(c+'/')&&!k.slice(c.length+1).includes('/')).map(k=>({id:k.slice(c.length+1),exists:true,data:()=>clone(D[k])})),metadata:{fromCache:false}})};subs.push(s);load().then(s.f,err);return()=>subs.splice(subs.indexOf(s),1)}})};
 // ---- 跟 Claude 說話：用這台 Mac 的 Claude Code（原本用 Claude App 的連線） ----
@@ -67,7 +74,7 @@ async function sample(msgs,{signal,onText}={}){const home=await homedir();let bi
  const r=await sh(`cd "$HOME" && /usr/bin/env ${env} ${q(bin)} -p --model haiku --output-format text --max-turns 1 --disallowedTools 'Bash,Edit,Write,WebFetch,WebSearch,Read,Glob,Grep,Task,mcp__*'`,{input:sys+'\n\n---\n\n'+conv+'\n\n阿照：',onOut:s=>onText?.({text:s})});
  if(signal?.aborted)throw{code:'cancelled'};if(r.code)throw Object.assign(new Error(r.err),{code:/login|auth/i.test(r.err)?'login':'fail'});return{text:r.out.trim()}}
 // ---- 第一次在這裡打開：把搬家時帶過來的設定放進來 ----
-const seed=(async()=>{try{if(localStorage.getItem('ubSeeded'))return;const s=JSON.parse(await fs.readFile(DIR+'/ls.json','utf8'));for(const k in s)localStorage.setItem(k,s[k]);localStorage.setItem('ubSeeded','1')}catch{}})();
+const seed=(async()=>{try{if(PANEL){try{const s=JSON.parse(await fs.readFile(DIR+'/lsnap.json','utf8'));for(const k in s)localStorage.setItem(k,s[k])}catch{}localStorage.setItem('ubSeeded','1');return}if(localStorage.getItem('ubSeeded'))return;const s=JSON.parse(await fs.readFile(DIR+'/ls.json','utf8'));for(const k in s)localStorage.setItem(k,s[k]);localStorage.setItem('ubSeeded','1')}catch{}})();
 // 心跳：讓舊的視窗知道這邊真的在跑，才會退場；出錯記下來方便查
 const beat=()=>sh(`/bin/mkdir -p ${P(DIR)} && /bin/date +%s > ${P(DIR+'/alive')}`).catch(()=>{});window.ubBeat=()=>{if(window.__beat)return;window.__beat=1;beat();setInterval(beat,60000)};
 addEventListener('error',e=>sh(`/bin/mkdir -p ${P(DIR)} && printf '%s\n' ${q(new Date().toISOString()+' '+String(e.message||e.error).slice(0,300))} >> ${P(DIR+'/ub-errors.log')}`).catch(()=>{}));
