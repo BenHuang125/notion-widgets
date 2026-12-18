@@ -7,7 +7,7 @@ case "$1" in
   state) cat "$D/state.json" 2>/dev/null || echo '{}';;
   ask)
     id="a$(date +%s)$RANDOM"
-    printf '{"do":"ask","id":"%s","q":"%s","yes":"%s"}\n' "$id" "$(esc "$2")" "$(esc "${3:-好}")" >> "$IN"
+    printf '{"type":"ask","id":"%s","q":"%s","yes":"%s"}\n' "$id" "$(esc "$2")" "$(esc "${3:-好}")" >> "$HOME/Library/Application Support/CalendarDesk/brain/brain-out.jsonl"
     for i in $(seq 1 1200); do
       if [ -f "$D/answers/$id" ]; then cat "$D/answers/$id"; echo; rm -f "$D/answers/$id"; exit 0; fi
       sleep 0.5

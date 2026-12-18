@@ -1,6 +1,6 @@
 {
- "v": 10,
- "notes": "阿照不再亂猜：拿掉大腦前面三層關鍵字攔截，每句話都由大腦讀懂後再做（不會再把「在哪」當成找地址）；說「更新」會真的查並在聊天裡回你結果；修好一個讓部分指令結果讀錯的問題（之前查新版本、讀網路資料會失敗）。",
+ "v": 11,
+ "notes": "三個改動：① 聊天改成浮在所有視窗最上面的小視窗，可以直接 ⌘V 貼上截圖、把圖片拖進去；② 選單第一個改成「更新版本」，按下去就直接檢查並更新；③ 修好阿照把自己的名字誤改成 Ben 的問題，以後只有你明確叫它改名才會改。",
  "files": [
   "index.jsx",
   "lib/agent.js",
@@ -17,6 +17,9 @@
   "lib/brain/bin/guard",
   "lib/brain/memory.md",
   "lib/brain/my-changes.md",
+  "lib/float.html",
+  "lib/float.js",
+  "lib/float.jxa.js",
   "lib/forms.js",
   "lib/img/f_app.webp",
   "lib/img/f_back.webp",

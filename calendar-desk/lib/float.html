@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>阿照</title>
+<style>
+:root{--t:#2a2440;--dp:linear-gradient(120deg,#6b5be0,#c45fa0)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:transparent;font:15px/1.5 -apple-system,"PingFang TC",system-ui,sans-serif;color:var(--t);-webkit-font-smoothing:antialiased}
+#box{position:fixed;inset:0;display:flex;flex-direction:column;border-radius:24px;overflow:hidden;background:linear-gradient(150deg,#fffffff5,#f4f1fff0 42%,#fdf0f6f0 72%,#fff3ebf5);box-shadow:inset 0 0 0 1px #ffffffaa}
+header{display:flex;align-items:center;gap:10px;padding:14px 14px 8px 18px;-webkit-user-select:none;user-select:none}
+header h1{flex:1;margin:0;font-size:17px}
+.chip{width:32px;height:32px;border-radius:10px;border:0;display:grid;place-items:center;cursor:pointer;background:linear-gradient(#fff,#f1eef8);box-shadow:inset 0 1px 0 #fff,0 0 0 1px #3b2c6614;color:#8c6ad8;font-size:18px}
+#talk{flex:1;overflow:auto;padding:6px 16px 10px}
+#talk p{margin:0 0 10px;max-width:86%;padding:9px 13px;border-radius:18px 18px 18px 6px;background:#fff;box-shadow:0 6px 16px -10px #3b2c6659,inset 0 0 0 1px #3b2c660f;white-space:pre-wrap;word-break:break-word}
+#talk p.me{margin-left:auto;border-radius:18px 18px 6px 18px;background:var(--dp);color:#fff}
+#talk p.did{background:#f3effd;color:#4b4365;font-size:14px}
+#talk p img{display:block;max-width:180px;border-radius:10px;margin-top:6px}
+.work{margin:2px 0 10px;padding:10px 12px;border-radius:16px;background:#ffffff8c;box-shadow:inset 0 0 0 1px #3b2c6614;font-size:13px;color:#4b4365}
+.wh{display:flex;align-items:center;gap:8px}.wh b{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wh em{font-style:normal;color:#8a83a3;font-variant-numeric:tabular-nums}
+.wh i{width:9px;height:9px;border-radius:50%;background:#a583ea;animation:pulse 1.2s infinite;flex:none}.wh i.v{background:#53b38a;animation:none}.wh i.x{background:#e0707a;animation:none}
+@keyframes pulse{50%{opacity:.3}}
+.work ol{margin:6px 0 0;padding:0;list-style:none;max-height:180px;overflow:auto}.work.done ol{max-height:96px}
+.work li{position:relative;padding:2px 0 2px 20px;line-height:1.4}.work li::before{content:'';position:absolute;left:4px;top:8px;width:7px;height:7px;border-radius:50%;border:1.6px solid #a583ea}
+.work li.ok::before{border:0;width:10px;height:6px;top:6px;left:3px;border-left:2px solid #53b38a;border-bottom:2px solid #53b38a;border-radius:0;transform:rotate(-45deg)}.work li.bad::before{border-color:#e0707a;background:#e0707a}
+.work li.say{color:#6d5fb0}.work li.say::before{border:0;content:'›';top:1px;left:6px;width:auto;height:auto;color:#a583ea}
+.qbs{display:flex;flex-wrap:wrap;gap:8px;margin:-2px 0 12px}.qb{padding:8px 14px;border-radius:14px;border:0;font:600 14px inherit;font-family:inherit;cursor:pointer;background:#fff;color:#5a46b8;box-shadow:inset 0 0 0 1.5px #a583ea66,0 4px 10px -6px #3b2c6640}
+.qb:first-child{background:var(--dp);color:#fff}.qb:disabled{opacity:.45;cursor:default}.qb.picked{opacity:1;outline:2px solid #6b5be0;outline-offset:2px}
+#att{display:flex;gap:8px;padding:0 16px 8px}#att[hidden]{display:none}#att span{position:relative}#att img{width:54px;height:54px;object-fit:cover;border-radius:10px;box-shadow:0 0 0 1px #3b2c6622}
+#att button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:0;background:#3b2c66;color:#fff;font-size:13px;line-height:20px;padding:0;cursor:pointer}
+form{display:flex;gap:8px;padding:8px 14px 14px;align-items:center}
+form label{display:grid;place-items:center;width:40px;height:44px;flex:none;cursor:pointer;border-radius:12px}form label:hover{background:#ffffff99}
+form label svg{width:20px;height:20px;fill:none;stroke:#7d68c9;stroke-width:1.9;stroke-linecap:round}
+#ti{flex:1;height:44px;border-radius:14px;border:0;padding:0 14px;font:15px inherit;font-family:inherit;background:#ffffffc0;box-shadow:inset 0 0 0 1.5px #a583ea55;outline:0}#ti:focus{box-shadow:inset 0 0 0 2px #8c6ad8}
+#ts{height:44px;padding:0 18px;border-radius:14px;border:0;color:#fff;font:600 15px inherit;font-family:inherit;background:var(--dp);cursor:pointer}
+#drop{position:fixed;inset:0;display:none;place-items:center;background:#a583ea33;border:3px dashed #8c6ad8;border-radius:24px;font-weight:600;color:#5a46b8;pointer-events:none}body.over #drop{display:grid}
+</style></head>
+<body><div id="box"><header><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8f7cf0"/><stop offset="1" stop-color="#e08fb6"/></linearGradient></defs><circle cx="12.5" cy="12.5" r="8.5" fill="#f3eeff" stroke="url(#g)" stroke-width="3.4"/><path d="M12.5 8.5l1.2 2.8 2.8 1.2-2.8 1.2-1.2 2.8-1.2-2.8-2.8-1.2 2.8-1.2z" fill="#a583ea"/><path d="M19 19l6.5 6.5" stroke="#e59aa0" stroke-width="4.2" stroke-linecap="round"/></svg><h1 id="nm">跟阿照說話</h1><button class="chip" id="cl" title="關閉">×</button></header>
+<div id="talk" role="log" aria-live="polite"></div><div id="att" hidden></div>
+<form id="tf"><label title="附圖片或截圖（也可以直接 ⌘V 貼上，或把圖片拖進來）"><svg viewBox="0 0 24 24"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2L9.8 17.5a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg><input type="file" accept="image/*" multiple hidden id="fi"></label><input id="ti" autocomplete="off" placeholder="跟我說要做什麼（可以貼上或拖進圖片）"><button id="ts">送出</button></form></div>
+<div id="drop">放開就把圖片附上</div>
+<script src="ub.js"></script><script type="module" src="float.js"></script>
+</body></html>
