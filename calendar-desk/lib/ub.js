@@ -8,7 +8,7 @@ const X='\n__UBX:';
 async function sh(cmd,{input=null,onOut}={}){const body=`T=$(/usr/bin/mktemp -t ub);{ ${input!=null?`printf %s ${q(enc(input))} | /usr/bin/base64 -D | `:''}( ${cmd}
 ) ${input!=null?'':'</dev/null'}; } 2>"$T";c=$?;printf '${X}%s:' "$c";/usr/bin/head -c 4000 "$T" | /usr/bin/base64;/bin/rm -f "$T"`;
  const r=await fetch('/run/',{method:'POST',body});const rd=r.body.getReader(),td=new TextDecoder();let buf='',sent=0;
- for(;;){const{value,done}=await rd.read();if(value)buf+=td.decode(value,{stream:!done});if(done)break;const i=buf.indexOf(X,sent);let safe=i>=0?i:buf.length;if(i<0)for(let k=Math.min(X.length-1,buf.length);k>1;k--)if(X.startsWith(buf.slice(-k))){safe=buf.length-k;break}if(onOut&&safe>sent){onOut(buf.slice(sent,safe));sent=safe}}
+ for(;;){const{value,done}=await rd.read();if(value)buf+=td.decode(value,{stream:!done});if(done)break;const i=buf.indexOf(X,Math.max(0,sent-1));let safe=i>=0?i:buf.length;if(i<0)for(let k=Math.min(X.length-1,buf.length);k>1;k--)if(X.startsWith(buf.slice(-k))){safe=buf.length-k;break}if(onOut&&safe>sent){onOut(buf.slice(sent,safe));sent=safe}}
  const i=buf.lastIndexOf(X);if(i<0)throw new Error('EIO: 指令沒有回應');if(onOut&&i>sent)onOut(buf.slice(sent,i));const[c,e]=buf.slice(i+X.length).split(':');
  return{out:buf.slice(0,i),code:+c,err:e?new TextDecoder().decode(dec(e.trim())):''}}
 const ok=async(cmd,o)=>{const r=await sh(cmd,o);if(r.code){const m=r.err.trim()||('exit '+r.code);throw new Error((/No such file/.test(m)?'ENOENT: ':/Permission denied|Operation not permitted/.test(m)?'EPERM: ':/File exists/.test(m)?'EEXIST: ':/Directory not empty/.test(m)?'ENOTEMPTY: ':'')+m)}return r.out};

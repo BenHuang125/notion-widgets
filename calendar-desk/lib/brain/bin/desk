@@ -20,6 +20,10 @@ case "$1" in
   restore)
     t=$(ls -1t "$BK" | head -1); [ -n "$t" ] || { echo "沒有備份"; exit 1; }
     /bin/cp -R "$BK/$t/." "$LIB/" && /bin/rm -f "$D/editing" && printf '{"do":"reload"}\n' >> "$IN" && echo "還原到 $t";;
+  update)
+    id="u$(date +%s)$RANDOM"; printf '{"do":"update","id":"%s"}\n' "$id" >> "$IN"
+    for i in $(seq 1 120); do if [ -f "$D/answers/$id" ]; then cat "$D/answers/$id"; echo; rm -f "$D/answers/$id"; exit 0; fi; sleep 0.5; done
+    echo "查不到結果（桌面畫面沒有回應）";;
   shot) mkdir -p "$PWD/uploads" 2>/dev/null; f="$HOME/Library/Application Support/CalendarDesk/brain/uploads/screen-$(date +%H%M%S).png"; /usr/sbin/screencapture -x -C "$f" && echo "$f" || echo "截不到圖：請 Ben 到 系統設定 › 隱私權與安全性 › 螢幕錄製 打開 Übersicht";;
   errors) tail -n 30 "$D/ub-errors.log" 2>/dev/null || echo "沒有錯誤紀錄";;
   "") echo '用法：desk state | desk shot | desk errors | desk ask "問題" "按鈕" | desk backup | desk restore | desk '"'"'{"do":"…"}'"'"'';;

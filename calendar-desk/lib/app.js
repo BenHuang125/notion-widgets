@@ -249,10 +249,12 @@ function loginBtn(p){const b=document.createElement('button');b.type='button';b.
 async function checkBrain(force){if(!full||!force&&LS.get('brain')?.ok)return;const r={at:Date.now(),ok:false};try{brain.useBrain(desk,await mac.homeDir());Object.assign(r,await brain.status());const t=Date.now(),a=await brain.ask('只回兩個字母：ok',{kit:'chat',model:'haiku',turns:1,idle:60000});r.ms=Date.now()-t;r.ok=/ok/i.test(a)}catch(e){r.code=e.code||'';r.error=String(e.message||e).slice(0,300)}LS.put('brain',r);if(db)q('diag',()=>db.doc('diag/brain').set(r))}
 const aiP=window.claude?.use?window.claude.use('sample').catch(()=>null):Promise.resolve(null);let turns=[],busy=false,ctl=null;
 const ERR={not_granted:'你還沒允許我用 Claude。關掉重開，再按允許。',rate_limited:'Claude 用量暫時到上限了，晚點再試。行程和整理還是可以叫我做。',session_expired:'Claude 登入過期了，重新登入再試。',sampling_disabled:'這個帳號目前不能在這裡用 Claude。',refused:'這個我沒辦法回答。'};
-$('tf').onsubmit=async e=>{e.preventDefault();if(busy&&window.UB&&pendT.length&&!$('ti').value.trim()){brain.interrupt();$('ts').textContent='停止中…';return}if(busy&&!window.UB){ctl?.abort();return}const t=$('ti').value.trim();if(!t||stop())return;$('ti').value='';say(t,'me');if(window.UB&&/^(檢查)?(更新|有沒有新版|新版本)/.test(t)){checkUpd(true,true);return}if(Agent.run(t))return;
+$('tf').onsubmit=async e=>{e.preventDefault();if(busy&&window.UB&&pendT.length&&!$('ti').value.trim()){brain.interrupt();$('ts').textContent='停止中…';return}if(busy&&!window.UB){ctl?.abort();return}const t=$('ti').value.trim();if(!t||stop())return;$('ti').value='';say(t,'me');
+ // 桌面層：每一句都交給大腦讀懂後再決定要做什麼（不再用關鍵字猜：以前「在哪」會被當成找地址、「更新」不經過大腦）
+ if(window.UB&&full){if(busy&&!pendT.length)busy=false;return brainChat(t,say(''))}
+ if(Agent.run(t))return;
  const k=quick(t);if(k&&(!window.UB||k.parsed&&!(k.do||[]).length)){const D=await finish(k,say(''));turns.push({role:'user',content:t},{role:'assistant',content:(k.say||'好')+(D.length?`（已做：${D.join('；')}）`:'')});return}
- if(window.UB&&full){const p=say('…','');if(busy&&!pendT.length){busy=false}return brainChat(t,p)}
- busy=true;ctl=new AbortController;$('ts').textContent='停止';const p=say('我想一下…');pose('think');const w1=setTimeout(()=>{p.textContent='還在想，再等我一下。'},5000);
+  busy=true;ctl=new AbortController;$('ts').textContent='停止';const p=say('我想一下…');pose('think');const w1=setTimeout(()=>{p.textContent='還在想，再等我一下。'},5000);
  try{const ask=await Promise.race([aiP,new Promise((_,n)=>ctl.signal.addEventListener('abort',()=>n({code:'cancelled'})))]);if(!ask){p.textContent='這裡連不到 Claude。排行程、加目標、整理這些不用 Claude，照樣可以叫我做。';pose('sorry',3500)}
   else{turns.push({role:'user',content:t});const r=await ask([{role:'user',content:RULE()},...turns.slice(-11)],{modelTier:'quick',cache:false,signal:ctl.signal,onText:({text})=>{clearTimeout(w1);const v=text.split('@@')[0].trim();if(v)p.textContent=v;$('talk').scrollTop=1e6}});clearTimeout(w1);
    const[a,...b]=r.text.split('@@');let L=[];if(b.length)try{const j=b.join('@@');L=JSON.parse(j.slice(j.indexOf('['),j.lastIndexOf(']')+1))}catch{say('剛剛那個動作我沒弄清楚，換個說法再試一次。','did')}p.textContent=a.trim()||'好。';const D=await finish({do:Array.isArray(L)?L:[]},p);turns.push({role:'assistant',content:(a.trim()||'好')+(D.length?`（已做：${D.join('；')}）`:'')})}}
@@ -372,7 +374,7 @@ async function inbox(a){const U=[];switch(a.do){
  case'setting':if(+a.remind>=0&&+a.remind<=1440)saveSet({remind:+a.remind});break;
  case'map':view('map');MapWin.run(String(a.q||'')).catch(()=>{});break;
  case'reload':setTimeout(()=>location.reload(),300);break;
- case'update':checkUpd(true,true);break;
+ case'update':{const m=await checkUpd(true,true);if(a.id)await desk.fs.writeFile(CD+'/answers/'+String(a.id).replace(/[^\w]/g,''),m||'查完了','utf8').catch(()=>{});break}
  case'ask':askCard(a);break;
  default:{const m=await act(a,U);if(m&&a.do!='research')say(m,'did')}}writeState()}
 // 大腦要先問 Ben 的事：聊天裡跳出兩顆按鈕，按了才把答案交回去
@@ -426,13 +428,13 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=9,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=10,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 async function checkUpd(manual,now){if(!window.UB||updBusy)return;updBusy=1;try{const c=await mac.getJSON(`https://api.github.com/repos/${GH}/commits?sha=calendar-desk&path=${GP}&per_page=1`,15000);const base=`https://raw.githubusercontent.com/${GH}/${c[0].sha}/${GP}/`;const v=await mac.getJSON(base+'version.json',15000);
- if(!(+v.v>VERSION)){if(manual){tell('已經是最新版了。');if(window.UB)say(`已經是最新版了（第 ${VERSION} 版）。`,'did')}return}
- if(now||idle())await applyUpd(base,v);else updPend=[base,v]}
- catch(e){diag('upd',{e:String(e.message||e).slice(0,120)});if(manual){tell('現在查不到新版本：'+mac.why(e));if(window.UB)say('現在查不到新版本（'+mac.why(e)+'），等一下再試。','did')}}finally{updBusy=0}}
+ if(!(+v.v>VERSION)){if(manual&&!window.UB)tell('已經是最新版了。');return`已經是最新版了（第 ${VERSION} 版）。`}
+ if(now||idle()){setTimeout(()=>applyUpd(base,v),2500);return`有新版本（第 ${v.v} 版）：${String(v.notes||'').slice(0,160)}。幾秒後自動裝好，畫面會重新整理一下。`}updPend=[base,v];return`有新版本（第 ${v.v} 版），等你沒在用的時候會自動裝。`}
+ catch(e){diag('upd',{e:String(e.message||e).slice(0,120)});if(manual&&!window.UB)tell('現在查不到新版本：'+mac.why(e));return'現在查不到新版本（'+mac.why(e)+'），等一下再試。'}finally{updBusy=0}}
 setInterval(()=>{if(updPend&&idle()){const[b,v]=updPend;updPend=null;applyUpd(b,v)}},20000);
 async function applyUpd(base,v){try{Zhao.say(`有新版本，我更新一下，幾秒就好。`,'think',6000);say(`有新版本（第 ${v.v} 版），正在更新，幾秒就好…`,'did');saveTalk();await new Promise(r=>setTimeout(r,500));await desk.childProcess.exec(`"${wsAbs}/bin/desk" backup`).catch(()=>{});await mac.uebUpdate(base,v.files);LS.put('justUpd',{v:v.v,notes:String(v.notes||'').slice(0,200)});diag('upd',{ok:v.v});setTimeout(()=>location.reload(),800)}catch(e){Zhao.say('更新沒成功，先用現在這版，等一下我再試。','sorry',6000);say('更新沒成功（'+String(e.message||e).slice(0,80)+'），先用現在這版，15 分鐘後我再試一次。','did');diag('upd',{e:String(e.message||e).slice(0,120)})}}
 // 更新完：說一聲；Ben 自己叫阿照改過的地方（my-changes.md）在新版上重新套用
