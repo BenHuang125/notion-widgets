@@ -42,9 +42,9 @@ const os={platform:async()=>'darwin',arch:async()=>'arm64',homedir,tmpdir:async(
 const shell={openPath:p=>ok(`/usr/bin/open ${P(p)}`).then(()=>{}),showItemInFolder:p=>ok(`/usr/bin/open -R ${P(p)}`).then(()=>{}),
  trashItem:p=>ok(`f=${P(p)};n=$(basename "$f");d="$HOME/.Trash/$n";[ -e "$d" ] && d="$HOME/.Trash/$(date +%H%M%S)-$n";/bin/mv "$f" "$d"`).then(()=>{})};
 // ---- 視窗：Übersicht 的桌面層。位置、大小交給外面那層（index.jsx）擺 ----
-let box={x:0,y:0,width:innerWidth,height:innerHeight};addEventListener('message',e=>{if(e.data?.ub=='box')box=e.data.box;if(e.data?.ub=='loc'){window.__ubLoc=e.data.loc;dispatchEvent(new CustomEvent('ubloc'))}});
+let box={x:0,y:0,width:innerWidth,height:innerHeight};addEventListener('message',e=>{if(e.data?.ub=='loc'){window.__ubLoc=e.data.loc;dispatchEvent(new CustomEvent('ubloc'))}});
 const win={setOptions:async o=>({applied:'now',reloading:false,options:o}),getOptions:async()=>({options:{},applied:{}}),place:async p=>({width:box.width,height:box.height}),show:async()=>{},hide:async()=>{},getBounds:async()=>box,
- setBounds:async b=>{box={...box,...b};parent.postMessage({ub:'bounds',box},'*')},print:async()=>false,setIgnoreMouseEvents:async()=>{},setVisibleOnAllWorkspaces:async()=>{}};
+ setBounds:async b=>{box={...box,...b};const s=document.documentElement.style;s.setProperty('--bx',box.x+'px');s.setProperty('--by',box.y+'px');s.setProperty('--bw',box.width+'px');s.setProperty('--bh',box.height+'px')},print:async()=>false,setIgnoreMouseEvents:async()=>{},setVisibleOnAllWorkspaces:async()=>{}};
 const scr=()=>{const s=screen,top=s.availTop??(s.height-s.availHeight);return{id:1,label:'',bounds:{x:0,y:0,width:s.width,height:s.height},workArea:{x:s.availLeft||0,y:top,width:s.availWidth,height:s.availHeight},size:{width:s.width,height:s.height},workAreaSize:{width:s.availWidth,height:s.availHeight},scaleFactor:devicePixelRatio,rotation:0,internal:true}};
 const G=['full-access','overlay','notifications','menu-bar','shortcuts'],st=Object.fromEntries(G.map(k=>[k,'granted']));
 const desktop={install:{state:async()=>'installed',request:async()=>'installed',open:async()=>'opened'},permissions:{state:async n=>n?st[n]:{...st},request:async()=>({...st}),manage:async()=>{}},
