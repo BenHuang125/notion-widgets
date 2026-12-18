@@ -18,7 +18,9 @@ const STEP={Bash:'動手中',Read:'看檔案',Write:'寫檔案',Edit:'修改中'
 const BTN=/\[\[([^\]|]{1,40})(?:\|([^\]]{1,300}))?\]\]/g,host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return''}};
 let cur=null,busy=false,waiting=0;
 function card(){const w=document.createElement('div');w.className='work';w.innerHTML=`<div class="wh"><i></i><b>處理中</b><em>0 秒</em></div><ol></ol>`;const p=document.createElement('p');p.hidden=true;talk.append(w,p);talk.scrollTop=1e6;
- const c={w,p,ol:w.querySelector('ol'),t0:Date.now(),last:Date.now(),text:'',tools:new Map()};c.tick=setInterval(()=>{const s=Math.round((Date.now()-c.t0)/1000);w.querySelector('em').textContent=s<60?`${s} 秒`:`${s/60|0} 分 ${s%60} 秒`;if(Date.now()-c.last>45000)w.querySelector('b').textContent='還在做，這一步比較久…'},1000);return c}
+ const c={w,p,ol:w.querySelector('ol'),t0:Date.now(),last:Date.now(),text:'',tools:new Map()};c.tick=setInterval(()=>{const s=Math.round((Date.now()-c.t0)/1000);w.querySelector('em').textContent=s<60?`${s} 秒`:`${s/60|0} 分 ${s%60} 秒`;const qq=Date.now()-c.last;if(qq>45000)w.querySelector('b').textContent='還在做，這一步比較久…';
+  if(qq>20000&&s%15==0&&!c.chk){c.chk=1;D.childProcess.exec(`cd ${q(W)} && [ -f brain.pid ] && kill -0 "$(cat brain.pid)" 2>/dev/null && echo yes || echo no`).then(r=>{c.chk=0;if(cur===c&&!/yes/.test(r.stdout))fin(c,'',true)},()=>{c.chk=0})}
+  if(qq>300000&&cur===c)fin(c,'',true,false,'大腦超過 5 分鐘完全沒有回應，我先停下來，不讓你一直等。按「重新開始」再說一次；如果又這樣，把這段拍給我。')},1000);return c}
 function line(c,t,id){const li=document.createElement('li');li.textContent=t;c.ol.append(li);if(id)c.tools.set(id,li);c.w.querySelector('b').textContent=t+'…';talk.scrollTop=1e6;save();return li}
 const show=(p,t)=>{const v=t.replace(BTN,'').replace(/\[\[[^\]]*$/,'').trim();p.hidden=!v;p.textContent=v};
 function buttons(p,t){const L=[...t.matchAll(BTN)].map(m=>({l:m[1].trim(),s:(m[2]||m[1]).trim()})).slice(0,5);if(!L.length)return;const r=document.createElement('div');r.className='qbs';r.innerHTML=L.map(b=>`<button type="button" class="qb" data-send="${E(b.s)}">${E(b.l)}</button>`).join('');p.after(r)}
@@ -33,18 +35,20 @@ function onBrain(m){if(m.type=='daemon'){if(m.subtype=='exit'&&cur)fin(cur,'',tr
   if(c.text.trim()&&!m.parent_tool_use_id){const note=c.text.replace(BTN,'').trim();if(note)line(c,note).className='say';c.text='';c.p.hidden=true}line(c,t,b.id)}
  if(m.type=='user')for(const b of m.message?.content||[])if(b.type=='tool_result'){const li=c.tools.get(b.tool_use_id);if(li)li.className=b.is_error?'bad':'ok'}
  if(m.type=='result'){const err=m.is_error||m.subtype!='success';fin(c,String(m.result||(err?m.subtype:c.text)||''),false,err)}}
-function fin(c,text,died,err){clearInterval(c.tick);cur=null;waiting=Math.max(0,waiting-1);const s=Math.round((Date.now()-c.t0)/1000);c.w.classList.add('done');c.w.querySelector('b').textContent=died?'大腦中斷了':err?'沒有完成':'完成';c.w.querySelector('i').className=died||err?'x':'v';c.w.querySelector('em').textContent=`${s} 秒`;
+function fin(c,text,died,err,why){clearInterval(c.tick);cur=null;waiting=Math.max(0,waiting-1);const s=Math.round((Date.now()-c.t0)/1000);c.w.classList.add('done');c.w.querySelector('b').textContent=died?'大腦中斷了':err?'沒有完成':'完成';c.w.querySelector('i').className=died||err?'x':'v';c.w.querySelector('em').textContent=`${s} 秒`;
  if(!c.ol.children.length)c.w.remove();talk.append(c.p);c.p.hidden=false;
- if(died){c.p.textContent='剛剛大腦停掉了。按下面重新開始，再說一次就好。';const r=document.createElement('div');r.className='qbs';r.innerHTML='<button type="button" class="qb" data-restart="1">重新開始</button>';c.p.after(r)}
+ if(died){c.p.textContent=why||'剛剛大腦停掉了。按下面重新開始，再說一次就好。';if(!why)D.fs.readFile(W+'/brain-err.log','utf8').then(e=>{e=e.trim();if(e)c.p.textContent+='（原因：'+e.slice(-160)+'）'},()=>{});const r=document.createElement('div');r.className='qbs';r.innerHTML='<button type="button" class="qb" data-restart="1">重新開始</button>';c.p.after(r)}
  else if(err)c.p.textContent=/limit/i.test(text)?'用量暫時到上限了，晚點再試。':/log ?in|auth/i.test(text)?'大腦需要重新登入一次。':/interrupt|abort|cancel/i.test(text)?'好，停下來了。':'這件沒做完：'+text.slice(0,140);
  else{show(c.p,text||'好了。');buttons(c.p,text)}
  setBusy(waiting>0);talk.scrollTop=1e6;save()}
 function askCard(a){const id=String(a.id).replace(/[^\w]/g,'');if(talk.querySelector(`[data-ask="${id}"]`))return;const p=say(String(a.q||'要繼續嗎？'),'did'),r=document.createElement('div');r.className='qbs';
  r.innerHTML=`<button type="button" class="qb" data-ask="${id}" data-v="yes">${E(String(a.yes||'好').slice(0,20))}</button><button type="button" class="qb" data-ask="${id}" data-v="no">先不要</button>`;p.after(r);talk.scrollTop=1e6;save()}
 // 從「現在」開始讀大腦的輸出（桌面那邊若剛幫你送出一句，就從那句之前開始）
-let rest='',reader=null;async function follow(from){const p=D.childProcess.spawn('/bin/bash',['-c',`cd ${q(W)} && exec /usr/bin/tail -c +${from+1} -F brain-out.jsonl`]);reader=p;
- p.stdout.on('data',ch=>{rest+=ch;let i;while((i=rest.indexOf('\n'))>=0){const l=rest.slice(0,i);rest=rest.slice(i+1);if(!l.trim())continue;try{onBrain(JSON.parse(l))}catch(e){console.error(e)}}});
- p.on('close',()=>{if(reader===p)setTimeout(async()=>follow((await D.fs.stat(W+'/brain-out.jsonl')).size),1500)})}
+let reader=null;function follow(from){const me={};reader=me;let pos=Math.max(0,from|0);const enc=new TextEncoder();
+ const tick=async()=>{if(reader!==me)return;let wait=800;try{const r=await D.childProcess.exec(`cd ${q(W)} && touch brain-out.jsonl && s=$(wc -c < brain-out.jsonl | tr -d ' ') && f=${pos} && { [ "$f" -le "$s" ] || f=0; } && echo "@@$f" && tail -c +$((f+1)) brain-out.jsonl | head -c 300000`);
+   const o=r.stdout||'',k=o.indexOf('\n');if(o.startsWith('@@')&&k>0){pos=+o.slice(2,k)||0;const body=o.slice(k+1),end=body.lastIndexOf('\n');
+    if(end>=0){wait=60;for(const l of body.slice(0,end).split('\n')){pos+=enc.encode(l).length+1;if(!l.trim())continue;try{onBrain(JSON.parse(l))}catch(e){console.error(e)}}}}}catch(e){wait=2000}
+  if(reader===me)setTimeout(tick,wait)};tick()}
 const start=P.has('from')?+P.get('from'):(await D.fs.stat(W+'/brain-out.jsonl').catch(()=>({size:0}))).size;
 follow(start);
 // ---------- 送出 ----------

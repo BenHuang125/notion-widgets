@@ -71,19 +71,29 @@ export async function daemon({cwd,model='opus',restart=false}={}){await find();W
 P=brain.pid; alive(){ [ -f $P ] && kill -0 "$(cat $P)" 2>/dev/null; }
 if alive && [ ${restart?1:0} = 0 ]; then echo running; exit 0; fi
 if alive; then o=$(cat $P); /usr/bin/pkill -TERM -P "$o" 2>/dev/null; kill "$o" 2>/dev/null; sleep 0.3; fi
-: > brain-in.jsonl; printf '%s\\n' '{"type":"daemon","id":${id}}' > brain-out.jsonl; : > brain-err.log
+# 不清空 brain-out.jsonl（畫面記著讀到的位置，清空會讓畫面讀不到新回覆）；太大才整本換新，畫面會發現位置超過檔案大小而從頭讀
+s=$(wc -c < brain-out.jsonl 2>/dev/null | tr -d ' '); s=\${s:-0}; if [ "$s" -gt 20000000 ]; then /bin/mv -f brain-out.jsonl brain-out.old.jsonl; fi
+: > brain-in.jsonl; printf '%s\\n' '{"type":"daemon","id":${id}}' >> brain-out.jsonl; : > brain-err.log
 nohup /bin/bash -c 'echo $$ > brain.pid; /usr/bin/tail -n0 -F brain-in.jsonl | /usr/bin/env ${env} ${q(bin).replace(/'/g,"'\\''")} ${run.replace(/'/g,"'\\''")} >> brain-out.jsonl 2>> brain-err.log; printf "%s\\n" "{\\"type\\":\\"daemon\\",\\"subtype\\":\\"exit\\"}" >> brain-out.jsonl' >/dev/null 2>&1 &
 sleep 0.2; echo started`;
  const r=await D.childProcess.exec(sh);return /started/.test(r.stdout)?'started':'running'}
 // 從上次讀到的位置（位元組）接著讀大腦的輸出；每一行交給 on(事件, 讀到的位置)
-export function follow(cwd,from,on){unfollow();onEv=on;let rest='',pos=from;const enc=new TextEncoder();
- const p=D.childProcess.spawn('/bin/bash',['-c',`cd ${q(cwd)} && exec /usr/bin/tail -c +${from+1} -F brain-out.jsonl`]);reader=p;
- p.stdout.on('data',c=>{if(reader!==p)return;rest+=c;let i;while((i=rest.indexOf('\n'))>=0){const l=rest.slice(0,i);rest=rest.slice(i+1);pos+=enc.encode(l).length+1;if(!l.trim())continue;let m;try{m=JSON.parse(l)}catch{continue}onEv?.(m,pos)}});
- p.on('close',()=>{if(reader===p){reader=null;setTimeout(()=>{if(!reader&&onEv)follow(cwd,pos,onEv)},1500)}});return p}
-export function unfollow(){const p=reader;reader=null;p?.kill('SIGTERM').catch(()=>{})}
+// 每秒短短問一次「紀錄本有沒有新的」（不用一直開著的接收線：在 Übersicht 裡那種線會無聲無息斷掉）
+// pos 是讀到的位元組位置；只吃完整的行，半行留到下次；記著的位置比檔案大（檔案換新過）就從頭讀
+export function follow(cwd,from,on){unfollow();onEv=on;const me={};reader=me;let pos=Math.max(0,from|0);const enc=new TextEncoder();
+ const tick=async()=>{if(reader!==me)return;let wait=800;
+  try{const r=await D.childProcess.exec(`cd ${q(cwd)} && touch brain-out.jsonl && s=$(wc -c < brain-out.jsonl | tr -d ' ') && f=${pos} && { [ "$f" -le "$s" ] || f=0; } && echo "@@$f" && tail -c +$((f+1)) brain-out.jsonl | head -c 300000`);
+   if(reader!==me)return;const o=r.stdout||'',k=o.indexOf('\n');if(o.startsWith('@@')&&k>0){pos=+o.slice(2,k)||0;const body=o.slice(k+1),end=body.lastIndexOf('\n');
+    if(end>=0){wait=60;for(const l of body.slice(0,end).split('\n')){pos+=enc.encode(l).length+1;if(!l.trim())continue;let m;try{m=JSON.parse(l)}catch{continue}try{onEv?.(m,pos)}catch(x){console.error(x)}}}}}
+  catch(x){wait=2000}
+  if(reader===me)setTimeout(tick,wait)};
+ tick();return me}
+export function unfollow(){reader=null}
 // 說一句話：文字加上可有可無的圖片
 export async function send(text,images=[]){const content=[...images.map(i=>({type:'image',source:{type:'base64',media_type:i.type,data:i.data}})),{type:'text',text}];
  await D.fs.appendFile(W+'/brain-in.jsonl',JSON.stringify({type:'user',message:{role:'user',content}})+'\n','utf8')}
 // 停下手上這件（官方的中斷指令）
 export async function interrupt(){await D.fs.appendFile(W+'/brain-in.jsonl',JSON.stringify({type:'control_request',request_id:'stop'+Date.now(),request:{subtype:'interrupt'}})+'\n','utf8').catch(()=>{})}
+// 大腦還活著嗎（看 brain.pid）
+export async function alive(){try{const r=await D.childProcess.exec(`cd ${q(W)} && [ -f brain.pid ] && kill -0 "$(cat brain.pid)" 2>/dev/null && echo yes || echo no`);return /yes/.test(r.stdout)}catch{return true}}
 export async function brainErr(){try{return(await D.fs.readFile(W+'/brain-err.log','utf8')).slice(-400)}catch{return''}}

@@ -372,10 +372,13 @@ const nm=()=>set.name||'阿照';let nameObs=null;
 function applyName(){const n=nm();const fix=root=>{const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let x;while(x=w.nextNode())if(x.nodeValue.includes('阿照')&&n!='阿照')x.nodeValue=x.nodeValue.replaceAll('阿照',n);root.querySelectorAll?.('[placeholder*="阿照"],[aria-label*="阿照"]').forEach(e=>{for(const k of['placeholder','aria-label'])if(e.getAttribute(k))e.setAttribute(k,e.getAttribute(k).replaceAll('阿照',n))})};
  if(n=='阿照')return;fix(document.body);if(!nameObs){nameObs=new MutationObserver(L=>{if(nm()=='阿照')return;for(const m of L)for(const d of m.addedNodes)if(d.nodeType==1)fix(d);else if(d.nodeType==3&&d.nodeValue.includes('阿照'))d.nodeValue=d.nodeValue.replaceAll('阿照',nm())});nameObs.observe(document.body,{childList:true,subtree:true})}}
 // 大腦寫進 inbox 的指令：桌面畫面馬上照做（用 tail 一直讀，有新的一行就處理，不用一直問）
-let tailP=null;async function watchInbox(){if(!window.UB||!full||tailP)return;try{await desk.childProcess.exec(`/usr/bin/touch "${wsAbs.replace('/brain','')}/inbox.jsonl"`)}catch{}
- let buf='';const IB=wsAbs.replace('/brain',''),qq=s=>"'"+s.replace(/'/g,"'\\''")+"'";tailP=desk.childProcess.spawn('/bin/bash',['-c',`P=${qq(IB+'/inbox.pid')}; if [ -f "$P" ]; then for o in $(cat "$P"); do /usr/bin/pkill -TERM -P "$o" 2>/dev/null; kill "$o" 2>/dev/null; done; fi; echo $$ > "$P"; /usr/bin/tail -n0 -F ${qq(IB+'/inbox.jsonl')}`]);
- tailP.stdout.on('data',c=>{buf+=c;let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(l)try{inbox(JSON.parse(l))}catch(e){console.error(e)}}});
- tailP.on('close',()=>{tailP=null;setTimeout(watchInbox,2000)})}
+// 收件匣：每秒短短問一次有沒有新指令（不用一直開著的接收線）。只有最新開的那個畫面會處理（inbox.owner 記著是誰），不會兩個畫面各做一次
+let ibOn=false;async function watchInbox(){if(!window.UB||!full||ibOn)return;ibOn=true;const IB=wsAbs.replace('/brain',''),qq=s=>"'"+s.replace(/'/g,"'\\''")+"'",me='p'+Date.now()+Math.random().toString(36).slice(2,8),enc=new TextEncoder();
+ let pos=-1;try{const r=await desk.childProcess.exec(`cd ${qq(IB)} && touch inbox.jsonl && printf %s ${me} > inbox.owner && wc -c < inbox.jsonl | tr -d ' '`);const sz=+r.stdout.trim()||0,old=LS.get('ibPos');pos=old&&old.at<=sz&&Date.now()-old.t<120000?old.at:sz}catch{pos=0}
+ const tick=async()=>{let wait=900;try{const r=await desk.childProcess.exec(`cd ${qq(IB)} && [ "$(cat inbox.owner 2>/dev/null)" = ${me} ] || { echo @@NOTME; exit 0; }; s=$(wc -c < inbox.jsonl | tr -d ' '); f=${pos}; [ "$f" -le "$s" ] || f=0; echo "@@$f"; tail -c +$((f+1)) inbox.jsonl | head -c 100000`);
+   const o=r.stdout||'';if(o.startsWith('@@NOTME')){ibOn=false;return}const k=o.indexOf('\n');if(o.startsWith('@@')&&k>0){pos=+o.slice(2,k)||0;const body=o.slice(k+1),end=body.lastIndexOf('\n');
+    if(end>=0){wait=150;for(const l of body.slice(0,end).split('\n')){pos+=enc.encode(l).length+1;LS.put('ibPos',{at:pos,t:Date.now()});const t=l.trim();if(t)try{inbox(JSON.parse(t))}catch(e){console.error(e)}}}else LS.put('ibPos',{at:pos,t:Date.now()})}}
+  catch(e){wait=2000}setTimeout(tick,wait)};tick()}
 async function inbox(a){const U=[];switch(a.do){
  case'view':{const v={month:'month',week:'week',day:'day',today:'day',todo:'todo',map:'map'}[a.v];if(v)view(v);break}
  case'name':{const n=String(a.name||'').trim().slice(0,12);if(n){saveSet({name:n});applyName();Zhao.say(`好，以後叫我${n}。`,'happy',5000)}break}
@@ -397,7 +400,10 @@ const HELPER={operator:'電腦操作員',researcher:'查資料員',vision:'看�
 let att=[],cur1=null,bPos=LS.get('bPos')||{id:0,at:0},pendT=[];const saveTalk=()=>{clearTimeout(saveTalk.t);saveTalk.t=setTimeout(()=>{try{const h=$('talk').innerHTML;LS.put('talk',h.length>180000?h.slice(-180000):h)}catch{}},400)};
 const BTN=/\[\[([^\]|]{1,40})(?:\|([^\]]{1,300}))?\]\]/g;
 function card(){const w=document.createElement('div');w.className='work';w.innerHTML=`<div class="wh"><i></i><b>處理中</b><em>0 秒</em></div><ol></ol>`;const p=document.createElement('p');p.className='ans';p.hidden=true;$('talk').append(w,p);$('talk').scrollTop=1e6;
- const c={w,p,ol:w.querySelector('ol'),t0:Date.now(),last:Date.now(),text:'',tools:new Map()};c.tick=setInterval(()=>{const s=Math.round((Date.now()-c.t0)/1000);w.querySelector('em').textContent=s<60?`${s} 秒`:`${s/60|0} 分 ${s%60} 秒`;if(Date.now()-c.last>45000)w.querySelector('b').textContent='還在做，這一步比較久…'},1000);return c}
+ const c={w,p,ol:w.querySelector('ol'),t0:Date.now(),last:Date.now(),text:'',tools:new Map()};c.tick=setInterval(()=>{const s=Math.round((Date.now()-c.t0)/1000);w.querySelector('em').textContent=s<60?`${s} 秒`:`${s/60|0} 分 ${s%60} 秒`;const qq=Date.now()-c.last;if(qq>45000)w.querySelector('b').textContent='還在做，這一步比較久…';
+  // 等待上限：安靜超過 20 秒就每 15 秒看一次大腦還活著沒；死了→直接說；活著但 5 分鐘完全沒動靜→停下來給按鈕，不再無限等
+  if(qq>20000&&s%15==0&&!c.chk){c.chk=1;brain.alive().then(a=>{c.chk=0;if(cur1===c&&!a)fin(c,'',true)})}
+  if(qq>300000&&cur1===c)fin(c,'',true,false,'大腦超過 5 分鐘完全沒有回應，我先停下來，不讓你一直等。按「重新開始」再說一次；如果又這樣，把這段拍給我。')},1000);return c}
 function stepLine(c,txt,id){const li=document.createElement('li');li.textContent=txt;c.ol.append(li);if(id)c.tools.set(id,li);c.w.querySelector('b').textContent=txt.replace(/…$/,'')+'…';$('talk').scrollTop=1e6;saveTalk();return li}
 const show=(p,t)=>{const v=t.replace(BTN,'').replace(/\[\[[^\]]*$/,'').trim();p.hidden=!v;p.textContent=v};
 function buttons(p,t){const L=[...t.matchAll(BTN)].map(m=>({l:m[1].trim(),s:(m[2]||m[1]).trim()})).slice(0,5);if(!L.length)return;const row=document.createElement('div');row.className='qbs';
@@ -412,9 +418,9 @@ function onBrain(m,pos){bPos={...bPos,at:pos};if(m.type=='ask'){LS.put('bPos',bP
    if(c.text.trim()&&!m.parent_tool_use_id){const note=c.text.replace(BTN,'').trim();if(note){const li=stepLine(c,note);li.className='say'}c.text='';c.p.hidden=true}stepLine(c,t,b.id);pose('think')}}
  if(m.type=='user')for(const b of m.message?.content||[])if(b.type=='tool_result'){const li=c.tools.get(b.tool_use_id);if(li)li.className=b.is_error?'bad':'ok'}
  if(m.type=='result'){const err=m.is_error||m.subtype!='success';fin(c,err?String(m.result||m.subtype||''):String(m.result||c.text),false,err)}}
-function fin(c,text,died,err){clearInterval(c.tick);cur1=null;const t0=pendT.shift();LS.put('bBusy',pendT.length?1:0);const s=Math.round((Date.now()-c.t0)/1000);
+function fin(c,text,died,err,why){clearInterval(c.tick);cur1=null;const t0=pendT.shift();LS.put('bBusy',pendT.length?1:0);const s=Math.round((Date.now()-c.t0)/1000);
  c.w.classList.add('done');c.w.querySelector('b').textContent=died?'大腦中斷了':err?'沒有完成':'完成';c.w.querySelector('i').className=died||err?'x':'v';c.w.querySelector('em').textContent=`${s} 秒`;
- if(died){c.p.hidden=false;c.p.textContent='剛剛大腦停掉了。按下面重新開始，再說一次就好。';const r=document.createElement('div');r.className='qbs';r.innerHTML='<button type="button" class="qb" data-restart="1">重新開始</button>';c.p.after(r)}
+ if(died){c.p.hidden=false;c.p.textContent=why||'剛剛大腦停掉了。按下面重新開始，再說一次就好。';if(!why)brain.brainErr().then(e=>{e=e.trim();if(e)c.p.textContent+='（原因：'+e.slice(-160)+'）'});const r=document.createElement('div');r.className='qbs';r.innerHTML='<button type="button" class="qb" data-restart="1">重新開始</button>';c.p.after(r)}
  else if(err){c.p.hidden=false;c.p.textContent=/limit/i.test(text)?'用量暫時到上限了，晚點再試。':/log ?in|auth/i.test(text)?'大腦需要重新登入一次。':/interrupt|abort|cancel/i.test(text)?'好，停下來了。':'這件沒做完：'+text.slice(0,140)}
  if(!c.ol.children.length)c.w.remove();$('talk').append(c.p);
  if(!died&&!err){show(c.p,text||'好了。');buttons(c.p,text)}$('talk').scrollTop=1e6;pose(died||err?'sorry':'happy',3000);
@@ -438,7 +444,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=12,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=13,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 async function checkUpd(manual,now){if(!window.UB||updBusy)return;updBusy=1;try{const c=await mac.getJSON(`https://api.github.com/repos/${GH}/commits?sha=calendar-desk&path=${GP}&per_page=1`,15000);const base=`https://raw.githubusercontent.com/${GH}/${c[0].sha}/${GP}/`;const v=await mac.getJSON(base+'version.json',15000);
