@@ -57,32 +57,33 @@ export async function agent(prompt,{cwd,session='',model='sonnet',turns=80,onSte
  if(last.is_error||last.subtype!='success'){const s=String(last.result||last.subtype||'');throw E(/not logged in|login|authenticat/i.test(s)?'login':/limit/i.test(s)?'limit':last.subtype=='error_max_turns'?'too_long':'failed',s.slice(0,200))}
  return{text:String(last.result||text).trim(),session:last.session_id||sid}}
 
-// ---------- 一直開著的大腦（Anthropic 官方建議聊天用的「持續對話」模式） ----------
-// 開一次就一直在：Ben 每句話直接送進去，不用每次重開、重讀整段對話。
-// 送話的方法：把訊息一行一行寫進 brain-in.jsonl，tail 會馬上交給大腦；大腦的回應一路流回來。
+// ---------- 一直開著的大腦（Anthropic 官方建議聊天用的「持續對話」模式），在背景常駐 ----------
+// 大腦是 Mac 上一個獨立在跑的程式：畫面重開（更新、阿照改程式）它照樣做完手上的事，畫面回來再接著讀它的進度。
+// 送話：寫一行到 brain-in.jsonl；它的每個動作、每段文字都寫進 brain-out.jsonl，畫面從上次讀到的地方接著讀。
 const q=s=>"'"+String(s).replace(/'/g,"'\\''")+"'";
-let live=null,turn=null,queue=[];const LIVE_ARGS=m=>['-p','--input-format','stream-json','--output-format','stream-json','--verbose','--include-partial-messages','--model',m,'--max-turns','200',
+const LIVE_ARGS=m=>['-p','--input-format','stream-json','--output-format','stream-json','--verbose','--include-partial-messages','--model',m,'--max-turns','200',
  '--allowedTools',TOOLS,'--permission-mode','dontAsk','--setting-sources','project','--strict-mcp-config','--mcp-config','{"mcpServers":{}}','--add-dir',home,'--no-chrome'];
-export async function liveStart({cwd,model='opus',session=''}={}){if(live)return live;await find();const IN=cwd+'/brain-in.jsonl',PIDF=cwd+'/brain.pid';
- const env=ENV.filter(x=>x!='-u').map(k=>'-u '+k).join(' ');
- const sh=`cd ${q(cwd)} || exit 1; if [ -f ${q(PIDF)} ]; then for o in $(cat ${q(PIDF)}); do /usr/bin/pkill -TERM -P "$o" 2>/dev/null; kill "$o" 2>/dev/null; done; fi; echo $$ > ${q(PIDF)}; : > ${q(IN)}; /usr/bin/tail -n0 -F ${q(IN)} | /usr/bin/env ${env} ${q(bin)} ${[...LIVE_ARGS(model),...(session?['--resume',session]:[])].map(q).join(' ')}`;
- const p=D.childProcess.spawn('/bin/bash',['-c',sh]);let rest='';live={p,IN,sid:session,ready:true};
- p.stdout.on('data',c=>{rest+=c;let i;while((i=rest.indexOf('\n'))>=0){const l=rest.slice(0,i);rest=rest.slice(i+1);if(!l.trim())continue;let m;try{m=JSON.parse(l)}catch{continue}onEvent(m)}});
- p.stderr.on('data',e=>{live&&(live.err=String(e).slice(-400))});
- p.on('close',()=>{const t=turn;live=null;turn=null;if(t)t.no(E(/log ?in|auth/i.test(t.err||'')?'login':'failed','大腦停了，再說一次就會重新開'));});
- return live}
-function onEvent(m){if(m.type=='system'&&m.subtype=='init'&&m.session_id&&live){live.sid=m.session_id;turn?.onInit?.(m.session_id)}const t=turn;if(!t)return;
- if(m.type=='stream_event'&&m.event?.type=='message_start'&&!m.parent_tool_use_id)t.text='';
- if(m.type=='stream_event'&&m.event?.delta?.type=='text_delta'&&!m.parent_tool_use_id){t.text+=m.event.delta.text;t.onText?.(t.text)}
- if(m.type=='assistant')for(const b of m.message?.content||[])if(b.type=='tool_use')t.onStep?.(b.name,b.input||{},!!m.parent_tool_use_id);
- if(m.type=='result'){turn=null;if(m.is_error||m.subtype!='success'){const s=String(m.result||m.subtype||'');t.no(E(/not logged in|login|authenticat/i.test(s)?'login':/limit/i.test(s)?'limit':m.subtype=='error_max_turns'?'too_long':/interrupt|abort/i.test(s)?'cancelled':'failed',s.slice(0,200)))}else t.ok({text:String(m.result||t.text).trim(),session:m.session_id||live?.sid});next()}}
-function next(){if(turn||!queue.length||!live)return;turn=queue.shift();D.fs.appendFile(live.IN,JSON.stringify({type:'user',message:{role:'user',content:turn.content}})+'\n','utf8').catch(e=>{const t=turn;turn=null;t.no(e)})}
-// 說一句話給大腦：text 加上可有可無的圖片（{type, data(base64)}）
-export async function liveAsk(text,{cwd,model,session,images=[],onText,onStep,onInit,signal}={}){await liveStart({cwd,model,session});
- const content=[...images.map(i=>({type:'image',source:{type:'base64',media_type:i.type,data:i.data}})),{type:'text',text}];
- return new Promise((ok,no)=>{const t={content,ok,no,text:'',onText,onStep,onInit};queue.push(t);
-  signal?.addEventListener('abort',()=>{if(turn===t)liveStop();else{queue=queue.filter(x=>x!==t);no(E('cancelled'))}});next()})}
-// 停止：先請它停下這一輪（官方的中斷指令）；它還不停就整個關掉，下次說話再開
-export function liveStop(){if(!live)return;D.fs.appendFile(live.IN,JSON.stringify({type:'control_request',request_id:'stop'+Date.now(),request:{subtype:'interrupt'}})+'\n','utf8').catch(()=>{});
- const t=turn;setTimeout(()=>{if(turn===t&&t&&live){live.p.kill('SIGTERM').catch(()=>{})}},4000)}
-export const liveSession=()=>live?.sid||'';
+let W='',reader=null,onEv=null;
+// 叫醒大腦：已經在跑就沿用（不打斷手上的事）；restart=true 時重開（例如規則換新了，而且它閒著）
+export async function daemon({cwd,model='opus',restart=false}={}){await find();W=cwd;const env=ENV.filter(x=>x!='-u').map(k=>'-u '+k).join(' '),id=Date.now();
+ const run=`${[...LIVE_ARGS(model)].map(q).join(' ')}`;
+ const sh=`cd ${q(cwd)} || exit 1
+P=brain.pid; alive(){ [ -f $P ] && kill -0 "$(cat $P)" 2>/dev/null; }
+if alive && [ ${restart?1:0} = 0 ]; then echo running; exit 0; fi
+if alive; then o=$(cat $P); /usr/bin/pkill -TERM -P "$o" 2>/dev/null; kill "$o" 2>/dev/null; sleep 0.3; fi
+: > brain-in.jsonl; printf '%s\\n' '{"type":"daemon","id":${id}}' > brain-out.jsonl; : > brain-err.log
+nohup /bin/bash -c 'echo $$ > brain.pid; /usr/bin/tail -n0 -F brain-in.jsonl | /usr/bin/env ${env} ${q(bin).replace(/'/g,"'\\''")} ${run.replace(/'/g,"'\\''")} >> brain-out.jsonl 2>> brain-err.log; printf "%s\\n" "{\\"type\\":\\"daemon\\",\\"subtype\\":\\"exit\\"}" >> brain-out.jsonl' >/dev/null 2>&1 &
+sleep 0.2; echo started`;
+ const r=await D.childProcess.exec(sh);return /started/.test(r.stdout)?'started':'running'}
+// 從上次讀到的位置（位元組）接著讀大腦的輸出；每一行交給 on(事件, 讀到的位置)
+export function follow(cwd,from,on){unfollow();onEv=on;let rest='',pos=from;const enc=new TextEncoder();
+ const p=D.childProcess.spawn('/bin/bash',['-c',`cd ${q(cwd)} && exec /usr/bin/tail -c +${from+1} -F brain-out.jsonl`]);reader=p;
+ p.stdout.on('data',c=>{if(reader!==p)return;rest+=c;let i;while((i=rest.indexOf('\n'))>=0){const l=rest.slice(0,i);rest=rest.slice(i+1);pos+=enc.encode(l).length+1;if(!l.trim())continue;let m;try{m=JSON.parse(l)}catch{continue}onEv?.(m,pos)}});
+ p.on('close',()=>{if(reader===p){reader=null;setTimeout(()=>{if(!reader&&onEv)follow(cwd,pos,onEv)},1500)}});return p}
+export function unfollow(){const p=reader;reader=null;p?.kill('SIGTERM').catch(()=>{})}
+// 說一句話：文字加上可有可無的圖片
+export async function send(text,images=[]){const content=[...images.map(i=>({type:'image',source:{type:'base64',media_type:i.type,data:i.data}})),{type:'text',text}];
+ await D.fs.appendFile(W+'/brain-in.jsonl',JSON.stringify({type:'user',message:{role:'user',content}})+'\n','utf8')}
+// 停下手上這件（官方的中斷指令）
+export async function interrupt(){await D.fs.appendFile(W+'/brain-in.jsonl',JSON.stringify({type:'control_request',request_id:'stop'+Date.now(),request:{subtype:'interrupt'}})+'\n','utf8').catch(()=>{})}
+export async function brainErr(){try{return(await D.fs.readFile(W+'/brain-err.log','utf8')).slice(-400)}catch{return''}}
