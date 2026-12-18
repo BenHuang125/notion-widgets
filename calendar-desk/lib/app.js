@@ -349,7 +349,9 @@ const LIBD=()=>wsAbs.replace('/CalendarDesk/brain','/Übersicht/widgets/calendar
 async function floatOn(){try{return(await desk.childProcess.exec(`kill -0 $(cat "${wsAbs.replace('/brain','')}/float.pid") 2>/dev/null && echo on`)).stdout.includes('on')}catch{return false}}
 async function openFloat(q=''){if(!window.UB||!full)return open('chat');await ensureBrain().catch(()=>{});const r=$('pet').getBoundingClientRect(),x=Math.round(Math.max(20,r.left-440)),y=Math.round(Math.max(30,r.top-260)),CDA=wsAbs.replace('/brain','');
  const url=`http://127.0.0.1:41416/calendar-desk.widget/lib/float.html${q?'?q='+encodeURIComponent(q):''}`,qq=s=>"'"+String(s).replace(/'/g,"'\\''")+"'";
- try{await desk.childProcess.exec(`P=${qq(CDA+'/float.pid')}; [ -f "$P" ] && kill $(cat "$P") 2>/dev/null; sleep 0.2; nohup /usr/bin/osascript -l JavaScript ${qq(LIBD()+'/float.jxa.js')} ${x} ${y} ${qq(url)} >/dev/null 2>${qq(CDA+'/float-err.log')} & echo $! > "$P"`);shut()}catch(e){console.error(e);open('chat')}}
+ try{await desk.childProcess.exec(`P=${qq(CDA+'/float.pid')}; [ -f "$P" ] && kill $(cat "$P") 2>/dev/null; sleep 0.2; nohup /usr/bin/osascript -l JavaScript ${qq(LIBD()+'/float.jxa.js')} ${x} ${y} ${qq(url)} >/dev/null 2>${qq(CDA+'/float-err.log')} & echo $! > "$P"`);shut();
+  // 小視窗沒開起來（例如 Mac 擋下來）：先用原本的聊天，並記下原因
+  setTimeout(async()=>{if(await floatOn())return;let err='';try{err=(await desk.fs.readFile(wsAbs.replace('/brain','')+'/float-err.log','utf8')).slice(-300)}catch{}diag('float',{err});await open('chat');say('浮動聊天視窗這次沒開起來，先在這裡聊。'+(err?'（原因：'+err.slice(0,120)+'）':''),'did');if(q){$('ti').value=q;$('tf').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))}},3500)}catch(e){console.error(e);open('chat')}}
 // ---------- 阿照的大腦（桌面層）：真的會動手、有記憶、會派小幫手 ----------
 const CD='~/Library/Application Support/CalendarDesk',WS=CD+'/brain';let wsAbs='';
 const BRAIN_FILES=['CLAUDE.md','.claude/settings.json','.claude/agents/operator.md','.claude/agents/researcher.md','.claude/agents/vision.md','.claude/agents/developer.md','bin/desk','bin/guard'];
@@ -436,7 +438,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=11,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=12,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 async function checkUpd(manual,now){if(!window.UB||updBusy)return;updBusy=1;try{const c=await mac.getJSON(`https://api.github.com/repos/${GH}/commits?sha=calendar-desk&path=${GP}&per_page=1`,15000);const base=`https://raw.githubusercontent.com/${GH}/${c[0].sha}/${GP}/`;const v=await mac.getJSON(base+'version.json',15000);
