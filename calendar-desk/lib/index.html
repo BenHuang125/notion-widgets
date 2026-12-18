@@ -192,7 +192,41 @@ html:has(.desk),.desk{background:transparent!important}.desk header{display:none
 @keyframes hl{0%,100%{box-shadow:none}30%{box-shadow:0 0 0 3px #a583ea88,0 0 24px #a583ea66}}
 #mvw{position:absolute;inset:0;background:#efedf5}.mctl{position:absolute;right:12px;bottom:12px;display:grid;gap:6px;z-index:2}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important}}
-</style><style>/* 阿照視窗（永遠在最前面）：整個視窗就是阿照的面板，其他都不顯示 */html.panel,html.panel body{background:transparent!important;overflow:hidden}html.panel #wrap,html.panel #dz,html.panel .cgrip,html.panel .cresz{display:none!important}html.panel #pn{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;transition:none!important;z-index:50}</style></head><body>
+</style><style>/* 阿照視窗（永遠在最前面）：整個視窗就是阿照的面板，其他都不顯示 */html.panel,html.panel body{background:transparent!important;overflow:hidden}html.panel #wrap,html.panel #dz,html.panel .cgrip,html.panel .cresz{display:none!important}html.panel #pn{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;transition:none!important;z-index:50}</style><style id="panel-skin">/* 阿照視窗：不透明（不透出後面視窗），配合紫粉色桌布的「流光玻璃」；動態只用 transform/opacity，交給顯示卡 */
+html.panel #pn{color:#fff;--t:#fff;--m:#e9e2ff;--x:#d6ccf3;--a:#fff;isolation:isolate;background:linear-gradient(155deg,#6c63c4 0%,#7f6ac2 34%,#9b74bd 62%,#c588b6 100%)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:inset 0 1px 0 #ffffff80,inset 0 0 0 1px #ffffff38,inset 0 -18px 40px -20px #3a2a7a66!important;border-radius:26px}
+html.panel #pn::after{background:linear-gradient(150deg,#fffffff2,#ffffff40 30%,#ffffff1a 62%,#ffd2e8cc)!important}
+html.panel #pn .orb{opacity:1}html.panel #pn .orb b{background:conic-gradient(#fff0 0 58%,#9fd0ff 70%,#e9b6ff 80%,#ffc2a8 88%,#fff0 97%)!important;animation-duration:7s!important}
+#pfx{position:absolute;inset:0;z-index:0;overflow:hidden;border-radius:inherit;pointer-events:none}
+#pfx .glass{position:absolute;inset:0;background:linear-gradient(180deg,#ffffff2e,#ffffff0a 38%,#ffffff14)}
+#pfx svg{position:absolute;left:-30%;width:160%;height:auto;opacity:.9;will-change:transform}
+#pfx .w1{top:4%;animation:pwv 14s ease-in-out infinite alternate}#pfx .w2{top:42%;animation:pwv 18s ease-in-out infinite alternate-reverse}
+@keyframes pwv{from{transform:translate3d(-6%,0,0) rotate(-2deg)}to{transform:translate3d(8%,-3%,0) rotate(2deg)}}
+#pfx i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 6px 1px #fff;opacity:0;animation:ptw 5s ease-in-out infinite}
+@keyframes ptw{0%,100%{opacity:0;transform:translateY(0) scale(.6)}50%{opacity:.9;transform:translateY(-14px) scale(1)}}
+html.panel #pg{position:relative;z-index:2}
+html.panel #pn h2,html.panel #pn b{color:#fff;text-shadow:0 1px 8px #3a2a7a55}
+html.panel #pn .lg{position:relative;background:linear-gradient(150deg,#ffffff59,#ffffff1f)!important;box-shadow:inset 0 1px 0 #ffffffb3,0 0 0 1px #ffffff4d,0 8px 20px -8px #3a2a7a99!important}
+html.panel #pn .lg::after{content:'';position:absolute;inset:-5px;border-radius:inherit;border:1.5px solid #ffffffb3;animation:ppl 2.6s ease-out infinite;pointer-events:none}
+@keyframes ppl{0%{opacity:.9;transform:scale(.92)}100%{opacity:0;transform:scale(1.18)}}
+html.panel #pn .chip{background:linear-gradient(#ffffff5c,#ffffff26)!important;box-shadow:inset 0 1px 0 #ffffffb3,0 0 0 1px #ffffff40!important}
+html.panel #pn #hf{background:#ffffffeb!important;box-shadow:0 0 0 1px #ffffff,0 10px 26px -12px #3a2a7acc,0 0 0 5px #ffffff2e!important}
+html.panel #pn #hf input{background:transparent!important;box-shadow:none!important;color:#2b2440!important;cursor:pointer}html.panel #pn #hf input::placeholder{color:#7b72a0}
+html.panel #pn .it,html.panel #pn .row{color:#fff;font-weight:500;text-shadow:0 1px 6px #3a2a7a40}
+html.panel #pn .it svg{padding:7px;width:34px!important;height:34px!important;border-radius:11px;background:linear-gradient(150deg,#ffffffeb,#ffffffb8);box-shadow:inset 0 1px 0 #fff,0 6px 14px -8px #3a2a7acc;transition:transform .35s var(--sp)}
+html.panel #pn .it:hover svg{transform:translateY(-2px) scale(1.06)}
+html.panel #pn .it .n{color:#f1ecff!important;background:#ffffff26;padding:2px 9px;border-radius:99px;box-shadow:inset 0 0 0 1px #ffffff40}html.panel #pn .it .n:empty{display:none}
+html.panel #pn .tile{background:linear-gradient(90deg,#ffffff4d,#ffffff1f)!important;box-shadow:inset 0 1px 0 #ffffff99,0 0 0 1px #ffffff4d,0 8px 22px -10px #3a2a7aaa!important}
+html.panel #pn p,html.panel #pn label{color:#f4f0ff}
+html.panel #talk p{background:#ffffffeb!important;color:#2b2440;box-shadow:0 8px 20px -12px #3a2a7acc!important}
+html.panel #talk .me{background:linear-gradient(120deg,#4f46c8,#a44a98)!important;color:#fff;box-shadow:0 8px 20px -12px #2a1f6b!important}
+html.panel #talk .work{background:#ffffff2e!important;color:#fff!important;box-shadow:inset 0 1px 0 #ffffff80,0 0 0 1px #ffffff40!important}
+html.panel #talk .work .wh em,html.panel #talk .step{color:#efe9ff!important}html.panel #talk .work li::before{border-color:#fff!important}
+html.panel #talk .qb{background:#ffffffe0!important;color:#4b3aa8!important}
+html.panel #pn .ex button{background:#ffffff33!important;color:#fff!important;box-shadow:inset 0 1px 0 #ffffff80,0 0 0 1px #ffffff4d!important}
+html.panel #pn #ti{background:#ffffffeb!important;color:#2b2440!important;box-shadow:0 0 0 1px #fff,0 0 0 5px #ffffff2e!important}
+html.panel #pn .gh{background:#ffffff33!important;color:#fff;box-shadow:inset 0 0 0 1px #ffffff4d!important}
+@media (prefers-reduced-motion:reduce){#pfx *{animation:none!important}}
+</style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><linearGradient id="ln" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21"><stop offset="0" stop-color="#4f7cf0"/><stop offset=".4" stop-color="#9459e0"/><stop offset=".72" stop-color="#e65a9c"/><stop offset="1" stop-color="#ff8347"/></linearGradient></svg><header><h1>日曆紙書桌</h1><span id="sync"></span><button class="btn" id="b-art">設計資料夾</button><button class="btn" id="b-set">設定</button></header>
 <div id="note" role="status" hidden></div>
 <div id="phone"></div>
