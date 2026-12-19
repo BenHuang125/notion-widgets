@@ -483,6 +483,7 @@ async function inbox(a){const U=[];switch(a.do){
  case'map':closeFloat();if(page)shut();view('map');MapWin.go(String(a.q||'')).catch(e=>console.error(e));break;
  case'pins':closeFloat();if(page)shut();view('map');MapWin.addPins(Array.isArray(a.items)?a.items.map(x=>({n:String(x?.n||'').slice(0,60),addr:String(x?.addr||'').slice(0,80)})):[],String(a.src||'').slice(0,30)).catch(e=>console.error(e));break;
  case'reload':setTimeout(()=>location.reload(),300);break;
+ case'repair':{const m=await checkUpd(true,true,true);if(a.id)await desk.fs.writeFile(CD+'/answers/'+String(a.id).replace(/[^\w]/g,''),m||'重新安裝中','utf8').catch(()=>{});break}
  case'update':{const m=await checkUpd(true,true);if(a.id)await desk.fs.writeFile(CD+'/answers/'+String(a.id).replace(/[^\w]/g,''),m||'查完了','utf8').catch(()=>{});break}
  case'ask':askCard(a);break;
  case'brainstart':ensureBrain(true).catch(()=>{});break;
@@ -548,7 +549,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=28,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=29,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 // 阿照視窗裡按「更新版本」：請桌面那邊去查、去裝（只有桌面那邊能換檔案、重新整理），等它回答
@@ -568,8 +569,8 @@ function greet(woke){const d=new Date(),h=d.getHours(),k=iso(d);
  if(nums[1]>=40&&!LS.get('dlNag'+k)){LS.put('dlNag'+k,1);Zhao.feel('sorry',{ms:2500});Zhao.say(`下載資料夾有 ${nums[1]} 個檔案了，要我幫你清一清嗎？`,['好',()=>openFloat('','clear')],12000)}}
 async function askDesk(what){const id='u'+Date.now()+(Math.random()*1e4|0),CDA=wsAbs.replace('/brain','');await desk.fs.appendFile(CDA+'/inbox.jsonl',JSON.stringify({do:what,id})+'\n','utf8');
  for(let i=0;i<120;i++){await new Promise(r=>setTimeout(r,500));try{const t=await desk.fs.readFile(CDA+'/answers/'+id,'utf8');desk.fs.rm(CDA+'/answers/'+id,{force:true}).catch(()=>{});return t}catch{}}return'桌面那邊沒有回應，等一下再試。'}
-async function checkUpd(manual,now){if(PANEL)return manual?askDesk('update'):undefined;if(!window.UB||updBusy)return;updBusy=1;try{const c=await mac.getJSON(`https://api.github.com/repos/${GH}/commits?sha=calendar-desk&path=${GP}&per_page=1`,15000);const base=`https://raw.githubusercontent.com/${GH}/${c[0].sha}/${GP}/`;const v=await mac.getJSON(base+'version.json',15000);
- if(!(+v.v>VERSION)){if(manual&&!window.UB)tell('已經是最新版了。');return`已經是最新版了（第 ${VERSION} 版）。`}
+async function checkUpd(manual,now,force){if(PANEL)return manual?askDesk('update'):undefined;if(!window.UB||updBusy)return;updBusy=1;try{const c=await mac.getJSON(`https://api.github.com/repos/${GH}/commits?sha=calendar-desk&path=${GP}&per_page=1`,15000);const base=`https://raw.githubusercontent.com/${GH}/${c[0].sha}/${GP}/`;const v=await mac.getJSON(base+'version.json',15000);
+ if(!force&&!(+v.v>VERSION)){if(manual&&!window.UB)tell('已經是最新版了。');return`已經是最新版了（第 ${VERSION} 版）。`}
  if(now||idle()){setTimeout(()=>applyUpd(base,v),2500);return`有新版本（第 ${v.v} 版）：${String(v.notes||'').slice(0,160)}。幾秒後自動裝好，畫面會重新整理一下。`}updPend=[base,v];return`有新版本（第 ${v.v} 版），等你沒在用的時候會自動裝。`}
  catch(e){diag('upd',{e:String(e.message||e).slice(0,120)});if(manual&&!window.UB)tell('現在查不到新版本：'+mac.why(e));return'現在查不到新版本（'+mac.why(e)+'），等一下再試。'}finally{updBusy=0}}
 setInterval(()=>{if(!PANEL&&updPend&&idle()){const[b,v]=updPend;updPend=null;applyUpd(b,v)}},20000);
