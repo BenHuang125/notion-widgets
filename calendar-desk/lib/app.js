@@ -548,7 +548,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=27,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=28,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 // 阿照視窗裡按「更新版本」：請桌面那邊去查、去裝（只有桌面那邊能換檔案、重新整理），等它回答
@@ -610,7 +610,8 @@ async function stick(){const want=!!(LS.get('desk')&&full&&over);let r;try{r=awa
 let at='',scrKey='';
 // 版面：量 Mac 真正能用的範圍（扣掉選單列和 Dock，Dock 在哪一邊、多大都算進去），右邊扣掉資料夾那排，行事曆放在剩下最大的地方，上緣貼齊、不留空也不被擋
 let VF=null,vfAt=0;
-async function frame(force){if(!window.UB||!full)return null;if(!force&&VF&&Date.now()-vfAt<6e4)return VF;try{const t=await mac.run('/usr/bin/osascript',['-l','JavaScript','-e','ObjC.import("AppKit");var s=$.NSScreen.mainScreen,f=s.frame,v=s.visibleFrame;JSON.stringify([f.size.width,f.size.height,v.origin.x,v.origin.y,v.size.width,v.size.height])'],null,8000),[W,H,x,y,w,h]=JSON.parse(t),k=innerWidth/W||1;VF={x:x*k,y:(H-(y+h))*k,w:w*k,h:h*k,bottom:y*k};vfAt=Date.now();diag('frame',{top:Math.round(VF.y),bottom:Math.round(VF.bottom),left:Math.round(VF.x)})}catch(e){diag('frame',{error:String(e.message||e).slice(0,120)})}
+async function frame(force){if(!window.UB||!full)return null;if(!force&&VF&&Date.now()-vfAt<6e4)return VF;try{const t=await mac.run('/usr/bin/osascript',['-l','JavaScript','-e','ObjC.import("AppKit");var s=$.NSScreen.mainScreen,f=s.frame,v=s.visibleFrame;JSON.stringify([f.size.width,f.size.height,v.origin.x,v.origin.y,v.size.width,v.size.height])'],null,8000),[W,H,x,y,w,h]=JSON.parse(t),k=innerWidth/W||1,off=Math.max(0,Math.round(H*k-innerHeight));VF={x:x*k,y:Math.max(0,(H-(y+h))*k-off),w:w*k,h:Math.min(h*k,innerHeight),bottom:y*k,off};// 桌面層的畫面是從選單列下面開始算，要把選單列的高度扣回來，不然會往下多推一次、被 Dock 擋到
+vfAt=Date.now();diag('frame',{top:Math.round(VF.y),bottom:Math.round(VF.bottom),left:Math.round(VF.x)})}catch(e){diag('frame',{error:String(e.message||e).slice(0,120)})}
  if(VF){const s=document.documentElement.style;s.setProperty('--vt',Math.round(VF.y+12)+'px');s.setProperty('--vb',Math.round(VF.bottom+12)+'px')}return VF}
 const area=()=>{const t=Math.max(0,Math.min(40,screen.availTop??0)),v=VF||{x:0,y:t,w:innerWidth,h:innerHeight-t};return{x:v.x+12,y:v.y+12,w:v.w-24,h:v.h-24}};
 const calTop=()=>area().y;
