@@ -17,10 +17,9 @@ html.ub body.desk #wrap{position:fixed;left:var(--bx,0);top:var(--by,0);width:va
 html.ub body.desk #fit{overflow:visible}
 html.ub #ink{width:var(--iw,1330px);height:var(--ih,900px)}
 #talk .step{display:block;margin:-2px 0 8px 52px;font-size:12px;color:#7a6f96}#talk .step::before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:#a583ea;animation:pulse 1.2s infinite}#talk .asks{display:flex;gap:8px;margin:0 0 10px 52px}#talk .asks button{padding:7px 14px;border-radius:12px;font-size:14px}#tf .clip{display:grid;place-items:center;width:40px;flex:none;cursor:pointer;border-radius:12px}#tf .clip svg{width:20px;height:20px;fill:none;stroke:#7d68c9;stroke-width:1.9;stroke-linecap:round}#tf .clip:hover{background:#ffffff80}#att{display:flex;gap:8px;padding:0 4px 8px}#att[hidden]{display:none}#att span{position:relative}#att img{width:54px;height:54px;object-fit:cover;border-radius:10px;box-shadow:0 0 0 1px #3b2c6622}#att button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:0;background:#3b2c66;color:#fff;font-size:13px;line-height:20px;padding:0}
-.cgrip,.cresz{display:none}html.ub body.desk .cgrip{display:block;position:fixed;z-index:9;width:92px;height:16px;cursor:grab;border-radius:9px}
-html.ub body.desk .cgrip::after{content:'';position:absolute;left:24px;right:24px;top:5px;height:5px;border-radius:3px;background:#8c7ae6;opacity:.28;transition:opacity .2s}html.ub body.desk .cgrip:hover::after,body.moving .cgrip::after{opacity:.85}
-html.ub body.desk .cresz{display:block;position:fixed;z-index:9;width:28px;height:28px;cursor:nwse-resize;border-radius:8px;opacity:.35;transition:opacity .2s;background:linear-gradient(135deg,#0000 55%,#8c7ae6 55%,#8c7ae6 62%,#0000 62%,#0000 72%,#8c7ae6 72%,#8c7ae6 79%,#0000 79%)}html.ub body.desk .cresz:hover,body.moving .cresz{opacity:.9}
-body.moving{cursor:grabbing;user-select:none}
+
+
+
 #talk .work{margin:2px 0 10px 52px;padding:10px 12px;border-radius:16px;background:#ffffff8c;box-shadow:inset 0 0 0 1px #3b2c6614;font-size:13px;color:#4b4365}
 #talk .work .wh{display:flex;align-items:center;gap:8px}#talk .work .wh b{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#talk .work .wh em{font-style:normal;color:#8a83a3;font-variant-numeric:tabular-nums}
 #talk .work .wh i{width:9px;height:9px;border-radius:50%;background:#a583ea;animation:pulse 1.2s infinite;flex:none}#talk .work .wh i.v{background:#53b38a;animation:none}#talk .work .wh i.x{background:#e0707a;animation:none}
@@ -328,10 +327,10 @@ body.vtoday #mt,body.vtoday #ct,body.vtoday #mp,body.vtoday #mn,body.vtoday #m0{
 #dz .doc b{position:absolute;left:4px;right:4px;bottom:7px;font-size:9px;letter-spacing:.04em;color:#fff;text-align:center;border-radius:4px;padding:1px 0;background:linear-gradient(90deg,#8c7ae6,#d77fb3)}
 /* 整片：不會選到字，空白處按住拖就能移動 */
 html.ub body.desk #cal{-webkit-user-select:none;user-select:none}html.ub body.desk #cal :is(input,textarea,[contenteditable=true]){-webkit-user-select:text;user-select:text}
-html.ub body.desk #cal{cursor:default}body.moving,body.moving *{cursor:grabbing!important}
+
 #xv .dc{display:flex;flex-direction:column}#xv .r2{margin-top:auto;padding-top:14px}
 #dgoal .gt .seg2{min-width:0}#dgoal .gt .arw,#dsch .arw{flex:none}
-</style><style>/* 阿照視窗（永遠在最前面）：整個視窗就是阿照的面板，其他都不顯示 */html.panel,html.panel body{background:transparent!important;overflow:hidden}html.panel #wrap,html.panel #dz,html.panel .cgrip,html.panel .cresz{display:none!important}html.panel #pn{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;transition:none!important;z-index:50}</style><style id="panel-skin">/* 阿照視窗：不透明（不透出後面視窗），配合紫粉色桌布的「流光玻璃」；動態只用 transform/opacity，交給顯示卡 */
+</style><style>/* 阿照視窗（永遠在最前面）：整個視窗就是阿照的面板，其他都不顯示 */html.panel,html.panel body{background:transparent!important;overflow:hidden}html.panel #wrap,html.panel #dz{display:none!important}html.panel #pn{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;transition:none!important;z-index:50}</style><style id="panel-skin">/* 阿照視窗：不透明（不透出後面視窗），配合紫粉色桌布的「流光玻璃」；動態只用 transform/opacity，交給顯示卡 */
 html:is(.panel,.ub) #pn{color:#fff;--t:#fff;--m:#e9e2ff;--x:#d6ccf3;--a:#fff;isolation:isolate;background:linear-gradient(155deg,#6c63c4 0%,#7f6ac2 34%,#9b74bd 62%,#c588b6 100%)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:inset 0 1px 0 #ffffff80,inset 0 0 0 1px #ffffff38,inset 0 -18px 40px -20px #3a2a7a66!important;border-radius:26px}
 html:is(.panel,.ub) #pn::after{background:linear-gradient(150deg,#fffffff2,#ffffff40 30%,#ffffff1a 62%,#ffd2e8cc)!important}
 html:is(.panel,.ub) #pn .orb{opacity:1}html:is(.panel,.ub) #pn .orb b{background:conic-gradient(#fff0 0 58%,#9fd0ff 70%,#e9b6ff 80%,#ffc2a8 88%,#fff0 97%)!important;animation-duration:7s!important}
