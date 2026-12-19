@@ -296,3 +296,4 @@ export async function uebUpdate(base,files){if(!/^https:\/\/raw\.githubuserconte
  if(!Array.isArray(files)||!files.length||!files.every(f=>/^(index\.jsx|lib\/[\w.\/-]+)$/.test(f)&&!f.includes('..')))throw new Error('檔案清單不對');
  const W=(await uebWidgets())+'/calendar-desk.widget';
  await run('/bin/sh',['-c','set -e;b="$1";w="$2";shift 2;t=$(/usr/bin/mktemp -d);for f in "$@";do /bin/mkdir -p "$t/$(dirname "$f")";/usr/bin/curl -sfL -m 60 -o "$t/$f" "$b$f";[ -s "$t/$f" ];done;/bin/cp -R "$t/." "$w/";/bin/rm -rf "$t"','sh',base,W,...files],null,300000)}
+export const exists=p=>D.fs.exists(p).catch(()=>false);export const readText=p=>D.fs.readFile(p,'utf8');export const mtime=async p=>(await D.fs.stat(p)).mtimeMs;

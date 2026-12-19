@@ -23,8 +23,12 @@ const useMac=u=>{Object.assign(loc,{ll:u.ll,acc:u.acc,src:'gps',name:''});emit()
 // Mac 的真實位置一送到就直接用（蓋過網路推算和「家」），而且之後你移動也會跟著更新
 addEventListener('ubloc',()=>{const u=window.__ubLoc;if(fresh(u)){const first=loc.src!='gps';useMac(u);if(first)llog({src:'mac',acc:Math.round(u.acc)})}else if(window.__ubLocErr)llog({src:'mac-fail',err:window.__ubLocErr})});
 export function locate(force){if(locBusy&&!force)return locBusy;return locBusy=(async()=>{
- const u=await ubWait(15000);
+ const u=await ubWait(5000);
  if(u){useMac(u);llog({src:'mac',acc:Math.round(u.acc)});return loc}
+ // 阿照自己做的定位小程式（CalendarDesk/bin/whereami，用 Mac 的定位服務）：印出「緯度 經度 準確度」；同時也會寫進 loc.txt
+ try{const h=await mac.homeDir(),D=h+'/Library/Application Support/CalendarDesk',bin=D+'/bin/whereami';if(await mac.exists(bin)){let t='';try{t=await mac.run(bin,[],null,20000)}catch(e){llog({whereami:String(e.message).slice(0,80)})}
+  let m=String(t).match(/(-?\d+\.\d+)\s+(-?\d+\.\d+)(?:\s+(\d+(?:\.\d+)?))?/);if(!m){const f=await mac.readText(D+'/loc.txt').catch(()=>'');const st=await mac.mtime(D+'/loc.txt').catch(()=>0);if(Date.now()-st<30*6e4)m=String(f).match(/(-?\d+\.\d+)\s+(-?\d+\.\d+)(?:\s+(\d+(?:\.\d+)?))?/)}
+  if(m){Object.assign(loc,{ll:[+m[2],+m[1]],acc:+m[3]||50,src:'gps',name:''});llog({src:'whereami',acc:Math.round(loc.acc)});emit();return loc}if(/ERR/.test(t))llog({src:'whereami-fail',err:String(t).trim().slice(0,80)})}}catch(e){llog({whereami:String(e.message||e).slice(0,80)})}
  const why=window.__ubLocErr||'Mac 15 秒內沒有給位置';
  const home=LS.get('home');if(home?.ll){Object.assign(loc,home,{src:'home'});llog({src:'home',why});emit();return loc}
  const geo=await new Promise(ok=>{if(!navigator.geolocation)return ok(null);const t=setTimeout(()=>ok(null),6000);try{navigator.geolocation.getCurrentPosition(p=>{clearTimeout(t);ok(p)},()=>{clearTimeout(t);ok(null)},{enableHighAccuracy:true,timeout:6000,maximumAge:120000})}catch{ok(null)}});
