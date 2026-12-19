@@ -81,7 +81,7 @@ $('wv').onclick=e=>{const v=e.target.closest('[data-e]'),d=e.target.closest('[da
 function drawTodo(){const L=todos().sort((a,b)=>a.done-b.done||(a.date||'9')<(b.date||'9')?-1:1),R=x=>`<label class="${x.done?'x':''}"><input type="checkbox" data-t="${E(x.id)}" ${x.done?'checked':''}><span data-e="${E(x.id)}">${E(x.title)}</span><em>${x.date?(x.date==today?'今天':x.date<today&&!x.done?'過期 '+md(x.date):md(x.date)):'沒排日期'}</em></label>`;
  const u=L.filter(x=>!x.done),d=L.filter(x=>x.done).slice(-12);$('tv').innerHTML=(u.map(R).join('')||'<p>沒有待辦的提醒。按右上「＋ 新增」，說一句就好。</p>')+(d.length?`<p style="padding:14px 14px 4px">做完的</p>`+d.map(R).join(''):'');$('mt').innerHTML='提醒事項<small>'+u.length+' 件還沒做</small>'}
 $('tv').onchange=e=>{if(e.target.dataset.t)save(e.target.dataset.t,{done:e.target.checked})};$('tv').onclick=e=>{const v=e.target.closest('span[data-e]');if(v){e.preventDefault();edit(v.dataset.e)}};
-function redraw(how){side();document.body.classList.toggle('vtoday',vw=='today');if(vw=='today')dash();if(vw=='week')drawWeek();if(vw=='todo')drawTodo();if(vw=='year')drawYear();if(vw=='tidy')drawTidy();if(vw=='day'){const t=day(today);$('mt').innerHTML=`今天<small>${t.getMonth()+1}月${t.getDate()}日 週${W[t.getDay()]}</small>`}if(vw=='map')$('mt').innerHTML='地圖<small>附近、路線、店家</small>';if(how){$('view').className='';void $('view').offsetWidth;$('view').className=how;$('mt').classList.remove('swap');void $('mt').offsetWidth;$('mt').classList.add('swap')}}
+function redraw(how){side();document.body.classList.toggle('vtoday',vw=='today');if(vw=='today')dash();if(vw=='week')drawWeek();if(vw=='todo')drawTodo();if(vw=='year')drawYear();if(vw=='tidy')drawTidy();if(vw=='day'){const t=day(today);$('mt').innerHTML=`今天<small>${t.getMonth()+1}月${t.getDate()}日 週${W[t.getDay()]}</small>`}if(vw=='map')$('mt').innerHTML='地圖';if(how){$('view').className='';void $('view').offsetWidth;$('view').className=how;$('mt').classList.remove('swap');void $('mt').offsetWidth;$('mt').classList.add('swap')}}
 function view(v){if(v=='cal')v=calv;if(v=='map'&&!$('qa').hidden){$('qa').hidden=true;$('addb').setAttribute('aria-expanded',false)}if(CALS.includes(v)){calv=v;LS.put('calv',v)}if(v==vw&&v!='month')return redraw();vw=v;
  const H={dv:'today',mv0:'month',wv:'week',log:'day',yv:'year',tv:'todo',xv:'tidy'};for(const[i,k]of Object.entries(H))$(i).hidden=v!=k;$('ct').hidden=!CALS.includes(v);$('mp').hidden=$('mn').hidden=!['month','week','year'].includes(v);$('m0').hidden=!CALS.includes(v);
  if(v=='month')cal();if(v=='map')MapWin.show();else MapWin.hide();redraw('sw');writeState()}
@@ -98,71 +98,71 @@ async function getWx(force){if(wxBusy||!full)return;if(!force&&WX&&Date.now()-WX
 const rainAt=(d,h)=>{const r=WX?.h?.find(([t])=>t==`${d}T${p2(h)}:00`);return r?r[1]:null};
 // 今天哪幾個鐘頭會下雨（降雨機率 50% 以上）
 const rainSpan=()=>{if(!WX?.h||Date.now()-WX.at>6*36e5)return null;const now=new Date().getHours();let a=-1,b=-1;for(let h=now;h<24;h++){const p=rainAt(today,h);if(p>=50){if(a<0)a=h;b=h+1}}return a<0?null:[a,b,Math.max(...[...Array(b-a)].map((_,k)=>rainAt(today,a+k)||0))]};
-let dashMin='';
+let dashMin='',sday=today,sKey='';
 function dash(){if(!$('dv')||$('dv').hidden)return;const now=new Date(),t=day(today),Y=now.getFullYear(),y0=new Date(Y,0,1),y1=new Date(Y+1,0,1),pct=Math.round((now-y0)/(y1-y0)*100),left=Math.ceil((y1-now)/864e5)-1;dashMin=hm2(now);
  $('dnow').innerHTML=`<div class="micro">Now · 現在</div><div class="t">${p2(now.getHours())}<span>:</span>${p2(now.getMinutes())}</div><div class="d">${t.getMonth()+1} 月 ${t.getDate()} 日 · 星期${W[t.getDay()]}</div><div class="ybar"><span>${Y}</span><i><u style="width:${pct}%"></u></i><span>剩 ${left} 天</span></div>`;
  const fresh=WX&&Date.now()-WX.at<6*36e5,rs=rainSpan();
- $('dwx').innerHTML=`<div class="micro">Weather · ${E(fresh&&WX.name||'現在位置')}</div>`+(fresh?`<div class="row">${wxIcon(wxKind(WX.c))}<div><div class="deg">${WX.t}°</div><div class="hl">高 ${WX.hi}° · 低 ${WX.lo}°</div></div></div><div class="rain">${rs?`${rs[0]} 點後可能下雨　降雨 ${rs[2]}%`:'今天接下來不太會下雨'}</div>`:`<div class="nod">${full?'正在抓天氣…':'要從桌面打開才抓得到天氣。'}</div>`);
- const x=nextEv(),tp=x&&(window.__trips||[]).find(o=>o.id==x.id);
- if(x){const when=x.date==today?x.time:x.date==add(today,1)?'明天 '+x.time:`${md(x.date)} ${x.time}`,rp=rainAt(x.date,+x.time.slice(0,2)),go=tp?.go,gm=go?Math.round((go-Date.now())/6e4):null;
-  $('dnext').innerHTML=`<div class="micro">Next · 下一件事</div><div class="ac">${tp?.place||x.where?`<button type="button" class="p" data-nav="${E(x.id)}">看路線</button>`:''}<button type="button" data-e="${E(x.id)}">打開</button></div><div class="tt"><b>${E(x.title)}</b><span>${E(when)}${x.where?' · '+E(x.where):''}</span></div>`+
-   (go&&gm>-30?`<div class="go2"><b>${gm>0?(gm>=60?Math.floor(gm/60)+' 小時 '+(gm%60)+' 分':gm+' 分'):'該出門了'}</b><span>${gm>0?`後出門（${hm2(new Date(go))}）`:''}</span></div><div class="rt"><i>${E(tp.label||'')} 約 ${tp.mins} 分</i><i>多留 10 分鐘</i>${rp>=50?'<i class="u">☂ 帶傘</i>':''}</div>`:
-   `<div class="go2"><b>${x.date==today?Math.max(0,Math.round((new Date(`${x.date}T${x.time}:00`)-Date.now())/6e4))+' 分':''}</b><span>${x.date==today?'後開始':''}</span></div><div class="rt">${x.where&&!tp?'<i>出門時間算好後會出現在這裡</i>':''}${rp>=50?'<i class="u">☂ 帶傘</i>':''}</div>`)}
- else $('dnext').innerHTML=`<div class="micro">Next · 下一件事</div><div class="none">接下來 7 天沒有排時間的行程。<br>按右上「＋ 新增」，或跟阿照說一句就好。</div>`;
- // 今天的時間軸
- const L=on(today),T=L.filter(x=>x.time),A=L.filter(x=>!x.time);let H0=7,H1=23;for(const e of T){H0=Math.min(H0,+e.time.slice(0,2));H1=Math.max(H1,Math.ceil(mins(e.end||e.time)/60)+1)}H1=Math.min(24,H1);
- const P=m=>Math.max(0,Math.min(100,(m/60-H0)/(H1-H0)*100)),nm=now.getHours()*60+now.getMinutes(),nx=x&&x.date==today?x.id:'';
- let tr=rs?`<div class="rz" style="left:${P(rs[0]*60)}%;width:${P(rs[1]*60)-P(rs[0]*60)}%"><span>下雨</span></div>`:'';
- for(const e of T){const a=mins(e.time),b=e.end?mins(e.end):a+60,past=b<=nm&&e.id!=nx;tr+=`<button type="button" class="e c${e.color|0} ${past?'past':''} ${e.id==nx?'nx':''}" style="left:${P(a)}%;width:${Math.max(1.2,P(b)-P(a))}%" data-e="${E(e.id)}" title="${E(line(e))}">${e.id==nx?'':E(e.title)}</button>`}
- if(nm/60>=H0&&nm/60<=H1)tr+=`<div class="nw" style="left:${P(nm)}%"></div>`;
- $('dday').innerHTML=`<div class="micro">Today · 今天 ${L.length?L.length+' 件':''}</div>${A.length?`<div class="ad">${A.slice(0,4).map(e=>`<button type="button" data-e="${E(e.id)}">${e.kind=='todo'?'☐ ':'整天 · '}${E(e.title)}</button>`).join('')}</div>`:''}${T.length||rs?'':'<div class="em">今天沒有排時間的行程。</div>'}<div class="trk">${tr}</div><div class="hr">${[...Array(Math.floor((H1-H0)/2)+1)].map((_,k)=>H0+k*2).filter(h=>h<=H1).map(h=>`<span style="left:${P(h*60)}%">${h}</span>`).join('')}</div>`;
+ $('dwx').innerHTML=`<div class="micro">Weather · ${E(fresh&&WX.name||'內湖')}</div>`+(fresh?`<div class="row">${wxIcon(wxKind(WX.c))}<div><div class="deg">${WX.t}°</div><div class="hl">高 ${WX.hi}° · 低 ${WX.lo}°</div></div></div><div class="rain">${rs?`${rs[0]} 點後可能下雨　降雨 ${rs[2]}%`:'今天接下來不太會下雨'}</div>`:`<div class="row"><button type="button" class="go sm" data-wx="1">抓天氣</button></div>`);
  // 待辦：過期的先、再來今天、再來沒排日期
  const TD=todos().filter(x=>!x.done&&(!x.date||x.date<=today)).sort((a,b)=>(a.date||'9')<(b.date||'9')?-1:(a.date||'9')>(b.date||'9')?1:srt(a,b)),dn=todos().filter(x=>x.done&&x.date==today);
- const R=(x)=>`<label class="${x.done?'x':''}"><input type="checkbox" data-t="${E(x.id)}" ${x.done?'checked':''}><span>${E(x.title)}</span>${x.date&&x.date<today&&!x.done?`<em class="ov">過期 ${md(x.date)}</em>`:x.time?`<em>${x.time}</em>`:''}</label>`;
- const sh=[...TD,...dn].slice(0,4);$('dtodo').innerHTML=`<div class="micro">To-do · 今天要做</div>`+(sh.length?`<div class="ls2">${sh.map(R).join('')}</div>${TD.length>sh.filter(x=>!x.done).length?`<button type="button" class="mr" data-go="todo">還有 ${TD.length-sh.filter(x=>!x.done).length} 件 →</button>`:''}`:'<div class="nod">今天沒有待辦。</div>');
- // 本月小月曆
- const ym=today.slice(0,7),f=new Date(+ym.slice(0,4),+ym.slice(5)-1,1),nd=new Date(f.getFullYear(),f.getMonth()+1,0).getDate(),busy=new Set(all().filter(x=>x.date&&x.date.slice(0,7)<=ym&&last(x).slice(0,7)>=ym).flatMap(x=>{const o=[];for(let d=x.date;d<=last(x)&&o.length<40;d=add(d,1))o.push(d);return o}));
- let g=[...W].map(w=>`<span class="w">${w}</span>`).join('')+'<span></span>'.repeat(f.getDay());for(let d=1;d<=nd;d++){const k=`${ym}-${p2(d)}`;g+=`<button type="button" data-m="${k}" class="${k<today?'ps':''} ${k==today?'td':''} ${busy.has(k)?'dt':''}">${d}</button>`}
- $('dmon').innerHTML=`<div class="micro">Month · 本月</div><div class="hd3"><b>${+ym.slice(5)} 月</b><span class="micro" style="letter-spacing:.1em">${ym.slice(0,4)}</span></div><div class="mg">${g}</div>`}
-$('dv').onclick=e=>{const v=e.target.closest('[data-e]'),n=e.target.closest('[data-nav]'),m=e.target.closest('[data-m]'),go=e.target.closest('[data-go]');
- if(n){const id=n.dataset.nav;view('map');if((window.__trips||[]).some(o=>o.id==id&&o.place))MapWin.tripRoute(id)}else if(v)edit(v.dataset.e);else if(m){cur=m.dataset.m.slice(0,7);view('month')}else if(go)view(go.dataset.go);else if(e.target.closest('#dask'))openFloat('','chat')};
+ const R=x=>`<label class="${x.done?'x':''}"><input type="checkbox" data-t="${E(x.id)}" ${x.done?'checked':''}><span>${E(x.title)}</span>${x.date&&x.date<today&&!x.done?`<em class="ov">過期 ${md(x.date)}</em>`:x.time?`<em>${x.time}</em>`:''}</label>`;
+ const room=Math.max(3,Math.floor((($('dtodo').clientHeight||400)-90)/52)),sh=[...TD,...dn].slice(0,room),more=TD.length-sh.filter(x=>!x.done).length;
+ $('dtodo').innerHTML=`<div class="micro">To-do · 今天要做</div><div class="ls2">${sh.map(R).join('')}</div><div class="tb2"><button type="button" class="gadd" data-add="todo">＋ 新增待辦</button>${more>0?`<button type="button" class="mr" data-go="todo">還有 ${more} 件 →</button>`:''}</div>`;
+ sched()}
+// 當天要做的事：00–24 點的課表，上下滑看整天；‹ › 或上面那一週換日子
+function sched(){const d=sday,dd=day(d),now=new Date(),HH=52,nm=now.getHours()*60+now.getMinutes(),L=on(d),T=L.filter(x=>x.time),A=L.filter(x=>!x.time),x0=nextEv(),tp=x0&&(window.__trips||[]).find(o=>o.id==x0.id);
+ $('sdt').textContent=`${dd.getMonth()+1}/${dd.getDate()} 週${W[dd.getDay()]}`;$('sdn').textContent=(d==today?'今天':d==add(today,1)?'明天':d==add(today,-1)?'昨天':'')+(L.length?` · ${L.length} 件`:'');$('s0').hidden=d==today;
+ const w0=add(d,-dd.getDay()),busy=new Set(all().filter(x=>x.date&&x.date<=add(w0,6)&&last(x)>=w0).flatMap(x=>{const o=[];for(let k=x.date<w0?w0:x.date;k<=last(x)&&k<=add(w0,6);k=add(k,1))o.push(k);return o}));
+ $('swk').innerHTML=[...Array(7)].map((_,i)=>{const k=add(w0,i);return`<button type="button" data-sd="${k}" class="${k==d?'on':''} ${k==today?'td':''} ${busy.has(k)?'dt':''}">${W[i]}<b>${+k.slice(8)}</b></button>`}).join('');
+ $('sad').innerHTML=A.map(e=>`<button type="button" class="${e.done?'x':''}" data-e="${E(e.id)}">${e.kind=='todo'?'☐ ':'整天 · '}${E(e.title)}</button>`).join('');
+ const rs=d==today?rainSpan():null,P=m=>m/60*HH;
+ let h=[...Array(24)].map((_,i)=>`<div class="hr"><span>${p2(i)}:00</span></div>`).join('')+[...Array(24)].map((_,i)=>`<button type="button" class="slot" data-slot="${p2(i)}:00" style="top:${i*HH}px" aria-label="${i} 點新增"></button>`).join('');
+ if(rs)h+=`<div class="rain" style="top:${P(rs[0]*60)}px;height:${P(rs[1]*60)-P(rs[0]*60)}px"></div>`;
+ for(const e of T){const a=mins(e.time),b=e.end?mins(e.end):a+60,past=d<today||d==today&&b<=nm,hot=x0&&e.id==x0.id,rp=rainAt(e.date==d?d:d,+e.time.slice(0,2));
+  if(hot&&tp?.go&&new Date(tp.go).toISOString().slice(0,10)<=d){const g=new Date(tp.go),gm=g.getHours()*60+g.getMinutes();if(gm<a)h+=`<div class="bk go" style="top:${P(gm)+2}px;height:${Math.max(24,P(a)-P(gm)-4)}px">出門 ${hm2(g)}　${E(tp.label||'')} 約 ${tp.mins} 分</div>`}
+  const left=hot&&d==today?Math.round((new Date(`${e.date}T${e.time}:00`)-Date.now())/6e4):null;
+  h+=`<div class="bk c${e.color|0} ${past&&!hot?'past':''} ${hot?'hot':''} ${e.done?'done':''}" data-e="${E(e.id)}" style="top:${P(a)+2}px;height:${Math.max(26,P(b)-P(a)-4)}px">${e.kind=='todo'?'☐ ':''}${E(e.title)}<small>${e.time}${e.end?' – '+e.end:''}${e.where?' · '+E(e.where):''}${left>0&&left<600?` · ${left} 分後`:''}</small>${hot&&(e.where||rp>=50)?`<div class="ch2">${rp>=50?'<i>☂ 帶傘</i>':''}${e.where?`<button type="button" data-nav="${E(e.id)}">開始導航</button>`:''}</div>`:''}</div>`}
+ if(d==today)h+=`<div class="nowl" style="top:${P(nm)}px"></div>`;
+ $('srw').innerHTML=h;$('srw').style.height=24*HH+'px';
+ // 換了日子才自動捲：今天捲到現在前一小時，別天捲到第一件事（沒有就早上 8 點）
+ if(sKey!=d){sKey=d;const first=T[0]?mins(T[0].time):8*60,y=d==today?Math.max(0,P(nm)-HH*1.2):Math.max(0,P(first)-HH*.6);requestAnimationFrame(()=>{$('ssc').scrollTop=y})}}
+$('sp').onclick=()=>{sday=add(sday,-1);sched()};$('sn').onclick=()=>{sday=add(sday,1);sched()};$('s0').onclick=()=>{sday=today;sched()};
+$('dv').onclick=e=>{const v=e.target.closest('[data-e]'),n=e.target.closest('[data-nav]'),go=e.target.closest('[data-go]'),sd=e.target.closest('[data-sd]'),sl=e.target.closest('[data-slot]'),ad=e.target.closest('[data-add]');
+ if(n){e.stopPropagation();const id=n.dataset.nav;view('map');if((window.__trips||[]).some(o=>o.id==id&&o.place))MapWin.tripRoute(id);else{const x=ev.get(id);if(x?.where)MapWin.go(x.where).catch(()=>{})}}
+ else if(sd){sday=sd.dataset.sd;sched()}else if(v)edit(v.dataset.e);else if(sl){edit('',sday);$('e4').value=sl.dataset.slot}else if(ad){edit('',today);ekind='todo';edraw()}
+ else if(go)view(go.dataset.go);else if(e.target.closest('[data-wx]'))getWx(true);else if(e.target.closest('#dask'))openFloat('','chat')};
 $('dv').onchange=e=>{if(e.target.dataset.t)save(e.target.dataset.t,{done:e.target.checked})};
 addEventListener('loc',()=>getWx(true));
 // 行事曆：年（十二個月一次看）
-function drawYear(){const Y=+cur.slice(0,4);$('mt').innerHTML=`${Y} 年<small>點月份看細節</small>`;const busy=new Set(all().filter(x=>x.date&&x.date.slice(0,4)<=Y&&last(x).slice(0,4)>=Y).map(x=>x.date));
+function drawYear(){const Y=+cur.slice(0,4);$('mt').innerHTML=`${Y} 年`;const busy=new Set(all().filter(x=>x.date&&x.date.slice(0,4)<=Y&&last(x).slice(0,4)>=Y).map(x=>x.date));
  $('yv').innerHTML=[...Array(12)].map((_,m)=>{const f=new Date(Y,m,1),nd=new Date(Y,m+1,0).getDate(),ym=`${Y}-${p2(m+1)}`,n=all().filter(x=>x.date?.startsWith(ym)).length;let g='<span></span>'.repeat(f.getDay());for(let d=1;d<=nd;d++){const k=`${ym}-${p2(d)}`;g+=`<span class="${k<today?'ps':''} ${busy.has(k)?'dt':''} ${k==today?'td':''}">${d}</span>`}return`<button type="button" class="ym ${ym==today.slice(0,7)?'cur':''}" data-y="${ym}"><b>${m+1} 月</b><small>${n?n+' 件':''}</small><div class="yg">${g}</div></button>`}).join('')}
 $('yv').onclick=e=>{const b=e.target.closest('[data-y]');if(b){cur=b.dataset.y;view('month')}};
 // 整理：桌面、下載、垃圾桶、版面、資料夾樣子
-function drawTidy(){$('mt').innerHTML='整理<small>桌面、下載、版面、資料夾</small>';
- $('xv').innerHTML=`<div class="dc"><div class="micro">Desktop · 桌面</div><h3>把桌面上散落的檔案分類收好</h3><p>先給你看會怎麼收，你按了才搬；搬錯可以復原。${set.auto?'現在每 10 分鐘會自動收一次。':''}</p><div class="r2"><button class="go" data-x="tidy">整理桌面</button><button class="gh" data-x="undo">復原上次</button></div></div>
- <div class="dc"><div class="micro">Downloads · 下載與垃圾桶</div><div class="big">${full?`${nums[1]} <small style="font-size:16px">個下載</small>　${nums[0]} <small style="font-size:16px">個在垃圾桶</small>`:'—'}</div><div class="r2"><button class="go" data-x="clear">全部清空</button></div><p>按下去 5 秒內可以取消。</p></div>
- <div class="dc"><div class="micro">Layout · 版面</div><h3>阿照幫你排好位置</h3><p>量好選單列、Dock 和右邊資料夾的位置，把這片放到不被擋住、最大的地方。</p><div class="r2"><button class="go" data-x="layout">重新排版</button></div></div>
- <div class="dc"><div class="micro">Folders · 資料夾</div><h3>資料夾的樣子</h3><p>顏色、裡面的圖案都能換，也能用自己的圖。或直接跟阿照說「把舊資料夾改成藍紫」。</p><div class="r2"><button class="go" data-x="art">設計資料夾</button><button class="gh" data-x="set">設定</button></div></div>`}
-$('xv').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;({tidy,undo:undoTidy,clear:clear5,layout:()=>autoLayout(true),art:()=>$('b-art').click(),set:openSet})[b.dataset.x]?.()};
+function drawTidy(){$('mt').innerHTML='整理';
+ $('xv').innerHTML=`<div class="dc"><div class="micro">Desktop · 桌面</div><h3>桌面上散落的檔案</h3><div class="r2"><button class="go" data-x="tidy">分類收好</button><button class="gh" data-x="undo">復原上次</button><button class="gh" data-x="auto">${set.auto?'自動收：開著（按了關掉）':'每 10 分鐘自動收'}</button></div></div>
+ <div class="dc"><div class="micro">Downloads · 下載與垃圾桶</div><div class="big">${full?`${nums[1]} <small style="font-size:16px">個下載</small>　${nums[0]} <small style="font-size:16px">個在垃圾桶</small>`:'—'}</div><div class="r2"><button class="go" data-x="clear">全部清空</button></div></div>
+ <div class="dc"><div class="micro">Layout · 版面</div><h3>擺回正中間</h3><div class="r2"><button class="go" data-x="layout">重新排版</button></div></div>
+ <div class="dc"><div class="micro">Folders · 資料夾</div><h3>資料夾的顏色和圖案</h3><div class="r2"><button class="go" data-x="art">換樣子</button><button class="gh" data-x="set">設定</button></div></div>`}
+$('xv').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;({tidy,undo:undoTidy,clear:clear5,layout:()=>autoLayout(true),art:()=>$('b-art').click(),set:openSet,auto:async()=>{const v=!set.auto;if(v&&!await allow())return;saveSet({auto:v});autoTidy();drawTidy()}})[b.dataset.x]?.()};
 function lcd(m){if(m!=null)msg=m;const l=on(today),old=all().filter(x=>x.kind=='todo'&&!x.done&&x.date&&x.date<today).sort((a,b)=>a.date<b.date?-1:1),un=all().filter(x=>x.kind=='todo'&&!x.done&&!x.date),R=(x,t)=>`<label class="${x.done?'x':''}"><input type="checkbox" data-t="${E(x.id)}" ${x.done?'checked':''}><time>${t}</time><span>${E(x.title)}</span></label>`;
  $('log').innerHTML=(msg?`<p class="n" style="margin:0">${E(msg)}</p>`:'')+`<p class="h">今天 ${l.length} 件</p>`+l.map(x=>R(x,x.time||(x.kind=='todo'?'提醒':'整天'))).join('')+(old.length?`<p class="h">過期 ${old.length} 件</p>`+old.map(x=>R(x,md(x.date))).join(''):'')+(un.length?`<p class="h">沒排日期 ${un.length} 件</p>`+un.map(x=>R(x,'')).join(''):'')+(counts?`<p class="h" style="margin-top:6px">${E(counts)}</p>`:'');tray()}
 $('log').onchange=e=>{if(e.target.dataset.t)save(e.target.dataset.t,{done:e.target.checked})};
 let mt;const tell=m=>{lcd(m);clearTimeout(mt);mt=setTimeout(()=>lcd(''),12000)};
 const draw=()=>{cal();lcd();redraw();syncSoon();label();writeState()};
 // ---------- 目標：自己打字，Enter 自動多一個點 ----------
-const key=k=>k=='gm'?['m',cur]:['y',cur.slice(0,4)],getG=k=>{const[a,b]=key(k);return G[a][b]||[]};let dirty={};
+// ---------- 目標：Dec/2026（這個月）、2026（今年），左右換月份／年份，每次開都自動回到現在；一行一個 ----------
+let gM=today.slice(0,7),gY=today.slice(0,4);const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const key=k=>k=='gm'?['m',gM]:['y',gY],getG=k=>{const[a,b]=key(k);return G[a][b]||[]};let dirty={};
 function putG(k,arr,at=key(k)){const[a,b]=at;(G[a]??={})[b]=arr;if(db)return q('goals',async()=>{if(hasG)await db.doc('goals/main').update({[a]:{[b]:arr}});else{await db.doc('goals/main').set({m:G.m,y:G.y});hasG=true}})}
-let gi=0;function gtab(i){gi=i;$('gt').style.setProperty('--i',i);$('gmh').setAttribute('aria-pressed',i==0);$('gyh').setAttribute('aria-pressed',i==1);$('gm').hidden=i!=0;$('gy').hidden=i!=1;$('gc').hidden=i!=0;gview()}
-// 目標的進度：寫成「找到 HR 工作 3/5」或「存錢 40%」，後面的數字就是進度條
-const gp=t=>{let m=String(t).match(/^(.*?)\s*(\d+)\s*\/\s*(\d+)\s*$/);if(m&&+m[3]>0)return{n:m[1]||t,a:+m[2],b:+m[3]};m=String(t).match(/^(.*?)\s*(\d{1,3})\s*%\s*$/);if(m)return{n:m[1]||t,a:Math.min(100,+m[2]),b:100,pc:1};return{n:t}};
-function gview(){if(!$('gv'))return;const k=gi?'gy':'gm',L=getG(k);
- $('gv').innerHTML=L.length?L.map((t,i)=>{const g=gp(t),w=g.b?Math.min(100,g.a/g.b*100):0;return`<div class="gr"><div class="n"><b>${E(g.n)}</b>${g.b?`<em>${g.pc?g.a+'%':g.a+' / '+g.b}</em><span class="pm"><button type="button" data-gi="${i}" data-d="-1" aria-label="少一點">−</button><button type="button" data-gi="${i}" data-d="1" aria-label="多一點">＋</button></span>`:`<button type="button" class="sp" data-gs="${i}">加進度</button>`}</div><div class="b ${g.b?'':'no'}"><i style="width:${w}%"></i></div></div>`}).join(''):`<button type="button" class="g0" data-ged="1">＋ 寫${gi?'今年':'這個月'}的第一個目標</button><p class="gh0">寫成「找到 HR 工作 0/5」就會有進度條，或直接跟阿照說。</p>`}
-$('gv').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=gi?'gy':'gm',L=[...getG(k)];
- if(b.dataset.gi!=null){const i=+b.dataset.gi,g=gp(L[i]);if(!g.b)return;const a=Math.max(0,Math.min(g.b,g.a+(+b.dataset.d)*(g.pc?10:1)));L[i]=g.pc?`${g.n} ${a}%`:`${g.n} ${a}/${g.b}`;dirty[k]=null;putG(k,L);goals();return}
- if(b.dataset.gs!=null){const i=+b.dataset.gs;L[i]=`${L[i]} 0/5`;dirty[k]=null;putG(k,L);goals();return}
- if(b.dataset.ged)gedit(true)};
-function gedit(on){$('dgoal').classList.toggle('editing',on);$('ged').textContent=on?'完成':'編輯';if(on){const u=$(gi?'gy':'gm');u.focus();const r=document.createRange();r.selectNodeContents(u);r.collapse(false);const g=getSelection();g.removeAllRanges();g.addRange(r)}else goals()}
-$('ged').onclick=()=>gedit(!$('dgoal').classList.contains('editing'));
+let gi=0;function gtab(i){gi=i;$('gt').style.setProperty('--i',i);$('gmh').setAttribute('aria-pressed',i==0);$('gyh').setAttribute('aria-pressed',i==1);$('gm').hidden=i!=0;$('gy').hidden=i!=1;$('gc').hidden=i!=0}
 $('gt').onclick=e=>{const b=e.target.closest('button');if(b)gtab(b.id=='gyh'?1:0)};
-function goals(){$('gmh').textContent=cur==today.slice(0,7)?'當月目標':+cur.slice(5)+' 月目標';$('gyh').textContent=cur.slice(0,4)==today.slice(0,4)?'當年目標':cur.slice(0,4)+' 年目標';
- for(const k of['gm','gy']){const u=$(k);if(dirty[k]||document.activeElement==u)continue;u.innerHTML=(getG(k).length?getG(k):['']).map(t=>`<li>${E(t)||'<br>'}</li>`).join('')}
- const p=iso(new Date(+cur.slice(0,4),+cur.slice(5)-2,1)).slice(0,7),o=G.m[p]||[];gview();$('gc').innerHTML=cur==today.slice(0,7)&&!getG('gm').length&&o.length?`<button class="tl" id="carry">把上個月的 ${o.length} 個帶過來</button>`:''}
-$('gc').onclick=e=>{if(e.target.id=='carry'){const p=iso(new Date(+cur.slice(0,4),+cur.slice(5)-2,1)).slice(0,7);putG('gm',[...G.m[p]]);goals()}};
+const gshift=n=>{for(const k of['gm','gy'])$(k).blur();if(gi){gY=String(+gY+n)}else{gM=iso(new Date(+gM.slice(0,4),+gM.slice(5)-1+n,1)).slice(0,7)}goals()};
+$('gp').onclick=()=>gshift(-1);$('gn').onclick=()=>gshift(1);
+$('gadd').onclick=()=>{const u=$(gi?'gy':'gm');u.focus();let li=u.lastElementChild;if(!li||li.textContent.trim()){li=document.createElement('li');li.innerHTML='<br>';u.append(li)}const r=document.createRange();r.selectNodeContents(li);r.collapse(false);const g=getSelection();g.removeAllRanges();g.addRange(r)};
+function goals(){$('gmh').textContent=`${MON[+gM.slice(5)-1]}/${gM.slice(0,4)}`;$('gyh').textContent=gY;
+ for(const k of['gm','gy']){const u=$(k);if(dirty[k]||document.activeElement==u)continue;const L=getG(k);u.innerHTML=L.map(t=>`<li>${E(t)}</li>`).join('')}
+ const p=iso(new Date(+gM.slice(0,4),+gM.slice(5)-2,1)).slice(0,7),o=G.m[p]||[];$('gc').innerHTML=!getG('gm').length&&o.length?`<button class="tl" id="carry">把 ${MON[+p.slice(5)-1]} 的 ${o.length} 個帶過來</button>`:''}
+$('gc').onclick=e=>{if(e.target.id=='carry'){const p=iso(new Date(+gM.slice(0,4),+gM.slice(5)-2,1)).slice(0,7);putG('gm',[...G.m[p]]);goals()}};
 for(const k of['gm','gy']){const u=$(k);let t;const fix=()=>{if(!u.querySelector('li')){const x=u.textContent;u.innerHTML='<li><br></li>';if(x)u.firstChild.textContent=x;const r=document.createRange();r.selectNodeContents(u.firstChild);r.collapse(false);const g=getSelection();g.removeAllRanges();g.addRange(r)}};
  const flush=()=>{clearTimeout(t);const d=dirty[k];if(!d)return;dirty[k]=null;putG(k,d.v,d.at)};
  u.oninput=()=>{fix();dirty[k]={v:[...u.querySelectorAll('li')].map(x=>x.textContent.trim()).filter(Boolean),at:key(k)};clearTimeout(t);t=setTimeout(flush,700)};u.onfocus=fix;u.onblur=()=>{flush();goals()};addEventListener('pagehide',flush);
@@ -194,7 +194,7 @@ $('qa').onsubmit=async e=>{e.preventDefault();const t=$('qi').value.trim();if(!t
   else{tell(`記好了：${r.date?md(r.date)+' ':''}${r.time} ${r.title}${r.dates?`，共 ${r.dates.length} 次`:''}`);await put(r)}qa(false)}finally{$('qs').disabled=false}};
 // ---------- 檔案 ----------
 let offer=null;async function allow(){if(full)return true;if(!desk?.fs){if(offer)offer();else{openSet();$('need').scrollIntoView()}return false}const r=await desk.permissions.request(['full-access']).catch(()=>({}));await states();if(r['full-access']!='granted')openSet();return full}
-let nums=[0,0],cb=0;async function count(){if(!full||cb)return;cb=1;try{const d=await mac.downloads(+set.keep),t=await mac.trashCount();nums=[t,d.length];counts=`下載 ${d.length} 個・垃圾桶 ${t} 個`;side();placeDzp();if(vw=='tidy')drawTidy();if(page=='clear')document.querySelectorAll('#pg .roll').forEach((b,i)=>{if(b.dataset.n!=nums[i]){b.dataset.n=nums[i];spin(b)}})}catch(e){counts=mac.why(e)}cb=0;lcd()}
+let nums=[0,0],cb=0;async function count(){if(!full||cb)return;cb=1;try{const d=await mac.downloads(+set.keep),t=await mac.trashCount();nums=[t,d.length];counts=`下載 ${d.length} 個・垃圾桶 ${t} 個`;side();dnote();if(vw=='tidy')drawTidy();if(page=='clear')document.querySelectorAll('#pg .roll').forEach((b,i)=>{if(b.dataset.n!=nums[i]){b.dataset.n=nums[i];spin(b)}})}catch(e){counts=mac.why(e)}cb=0;lcd()}
 let ck=null;async function clear5(){const b={},L='清空下載＋垃圾桶',T=t=>{const p=$('pc');if(p){p.textContent=t==L?'全部清空':t;p.disabled=ck=='run'}};if(ck=='run')return;if(ck){clearInterval(ck);ck=null;T(L);pose('idle');return tell('取消了，什麼都沒動。')}if(!await allow()||ck)return;let n=5;pose('clean',8000);T('取消（5）');
  ck=setInterval(async()=>{if(--n){T(`取消（${n}）`);return}clearInterval(ck);ck='run';b.disabled=true;T('清理中…');try{const r=await mac.clear({dl:true,trash:true,keep:+set.keep});tell(`下載清了 ${r.n} 個${r.bad?`，${r.bad} 個搬不動`:''}，${r.emptied?'垃圾桶清空了':`垃圾桶還剩 ${r.left} 個刪不掉`}。`);pose(r.bad||!r.emptied?'sorry':'yay',2600)}catch(e){tell(mac.why(e));pose('sorry',3000)}ck=null;b.disabled=false;T(L);count()},1000)}
 let plan=null;async function tidy(){if(!await allow())return;await open('desk');try{plan=await mac.scan('~/Desktop','type',set.rules,{dirs:true})}catch(e){if($('pl'))$('pl').textContent=mac.why(e);return}if(page!='desk'||!$('pl'))return;
@@ -371,7 +371,7 @@ $('fit').addEventListener('pointermove',e=>{pm=e;if(!pmq){pmq=1;requestAnimation
 let pm=null,pmq=0,lastG=null;function pmove(){pmq=0;const e=pm;if(!e)return;const r=$('s').getBoundingClientRect();Zhao.look((e.clientX-r.left)/r.width*1330,(e.clientY-r.top)/r.width*1330);const g=e.target.closest?.('.g');if(lastG&&lastG!=g)lastG.querySelector(':scope>.lit>i').style.transform='translate3d(-999px,-999px,0)';lastG=g;if(g){const q=g.getBoundingClientRect(),k=g.offsetWidth/q.width||1;g.querySelector(':scope>.lit>i').style.transform=`translate3d(${(e.clientX-q.left)*k}px,${(e.clientY-q.top)*k}px,0)`}}
 document.querySelectorAll('.g').forEach(g=>{const l=document.createElement('span');l.className='lit';l.innerHTML='<i></i>';const o=document.createElement('span');o.className='orb';o.innerHTML='<b></b>';g.prepend(l);g.append(o);const sz=()=>o.style.setProperty('--d',Math.ceil(Math.hypot(g.offsetWidth,g.offsetHeight))+4+'px');sz();new ResizeObserver(sz).observe(g)});
 // 偶爾冒一句，只講真的有的事；同一件一天只講一次
-let pat=0;const told1=new Set();function chatter(){if(PANEL||document.hidden||page||!ready)return;const n=add(today,1),old=all().filter(x=>x.kind=='todo'&&!x.done&&x.date&&x.date<today),tm=on(n).filter(x=>x.time)[0],L=[old.length&&['old',`有 ${old.length} 件提醒過期了。要改天還是算了？`,['看一下',()=>open('plan')]],tm&&['tm'+tm.id,`明天 ${tm.time} ${tm.title}。要先查點資料嗎？`,['好啊',()=>open('web')]],nums[0]>150&&['bin',`垃圾桶 ${nums[0]} 個了。我看著很癢。`,['清一清',()=>open('clear')]],!on(today).length&&['free','今天沒排事情。難得。']].filter(x=>x&&!told1.has(today+x[0]))[0];if(L){told1.add(today+L[0]);Zhao.say(L[1],L[2],12000)}}
+let pat=0;const told1=new Set();function chatter(){if(PANEL||document.hidden||page||!ready)return;const n=add(today,1),old=all().filter(x=>x.kind=='todo'&&!x.done&&x.date&&x.date<today),tm=on(n).filter(x=>x.time)[0],L=[old.length&&['old',`有 ${old.length} 件提醒過期了。要改天還是算了？`,['看一下',()=>openFloat('','plan')]],tm&&['tm'+tm.id,`明天 ${tm.time} ${tm.title}。要先查點資料嗎？`,['好啊',()=>openFloat('','web')]],nums[0]>150&&['bin',`垃圾桶 ${nums[0]} 個了。我看著很癢。`,['清一清',()=>openFloat('','clear')]],!on(today).length&&['free','今天沒排事情。難得。']].filter(x=>x&&!told1.has(today+x[0]))[0];if(L){told1.add(today+L[0]);Zhao.say(L[1],L[2],12000)}}
 setTimeout(chatter,9000);setInterval(chatter,15*6e4);Zhao.start($('ink'),$('pet'),$('say'));
 // ---------- Mac App：圖示、選單列、提醒 ----------
 const icon=(px,tpl)=>{const c=document.createElement('canvas');c.width=c.height=px;const g=c.getContext('2d'),u=px/256,d=String(new Date().getDate());g.scale(u,u);g.textAlign='center';if(tpl){g.lineWidth=20;g.beginPath();g.roundRect(26,30,204,200,34);g.stroke();g.fillRect(26,30,204,52);g.font='700 118px -apple-system,Arial';g.fillText(d,128,200)}else{const G=g.createLinearGradient(14,14,242,242);G.addColorStop(0,'#7d9bf4');G.addColorStop(.45,'#a583ea');G.addColorStop(.75,'#ec86b8');G.addColorStop(1,'#ff9a6a');g.fillStyle=G;g.beginPath();g.roundRect(14,14,228,228,54);g.fill();g.fillStyle='#ffffffeb';g.beginPath();g.roundRect(44,52,168,158,30);g.fill();g.fillStyle='#2a2140';g.font='600 104px -apple-system,Arial';g.fillText(d,128,168)}return c.toDataURL('image/png')};
@@ -386,9 +386,11 @@ async function setup(){if(PANEL)return;if(LS.get('auto2'))return $('hi').close()
  for(let i=0;i<L.length;i++){const s=$('h'+i);s.textContent='設定中…';const m=await L[i][1]().catch(e=>mac.why(e));s.textContent=m||'好了';s.className='ok'+(m?' bad':'');if(m)bad++}
  if(!bad){await new Promise(r=>setTimeout(r,1200));$('hi').close();if(await stick())return}hi(bad?'大部分設好了':'全部設好了',bad?'沒成功的那項，之後可以到「設定」再按一次。':'可以直接用了。',bad?'貼到桌面':'開始用',()=>{$('hi').close();stick()})}
 async function setLogin(v){try{await mac.login(v);LS.put('login',v?1:0);drawSet();return''}catch(e){return mac.why(e)}}
+function dnote(){const n=$('dnote');if(!n)return;const k=nums[1];n.hidden=!k;if(k)n.innerHTML=`<span>下載有 ${k} 個檔案</span><button type="button" id="dclr">清空</button>`}
+$('dnote').onclick=e=>{if(e.target.id=='dclr')clear5()};
 // ---------- 桌面層的資料夾區：桌面上的東西都由阿照畫（Finder 自己的圖示藏起來），固定在右邊一排、跟 Finder 一樣大 ----------
 let dzKey='',dzBusy=0;const isDir=e=>e.isDirectory&&!/\.(app|pkg|bundle)$/i.test(e.name);
-async function dz(force){if(!window.UB||PANEL||!full||dzBusy)return;dzBusy=1;try{let d=$('dz');if(!d){d=document.createElement('div');d.id='dz';document.body.append(d);
+async function dz(force){if(!window.UB||PANEL||!full||dzBusy)return;dzBusy=1;try{const d=$('dz');if(!d.dataset.on){d.dataset.on=1;
   d.onclick=async e=>{const b=e.target.closest('.f');if(!b)return;try{if(b.dataset.f)await mac.openDir(b.dataset.f);else await desk.shell.openPath('~/Desktop/'+b.dataset.file)}catch(x){tell(mac.why(x))}};
 }
  const L=(await desk.fs.readdir('~/Desktop')).filter(e=>!e.name.startsWith('.')&&!e.name.startsWith('Icon')&&!e.name.startsWith('~$'));
@@ -396,12 +398,9 @@ async function dz(force){if(!window.UB||PANEL||!full||dzBusy)return;dzBusy=1;try
  const cnt=await mac.inside(dirs).catch(()=>({}));Object.assign(amount,cnt);
  const k=JSON.stringify([dirs,files,dirs.map(n=>!!cnt[n]),dirs.map(n=>JSON.stringify(look(n)).length)]);if(k==dzKey&&!force)return;dzKey=k;
  const ext=n=>/\.app$/i.test(n)?'APP':(n.match(/\.([a-z0-9]{1,5})$/i)?.[1]||'').toUpperCase(),nm=n=>n.replace(/\.app$/i,'');
- d.innerHTML=dirs.map(x=>`<button class="f gfb" data-f="${E(x)}" aria-label="${E(x)}">${folder(look(x),!!cnt[x],x,cnt[x]?cnt[x]+' 個':'空的')}</button>`).join('')+files.map(x=>`<button class="f" data-file="${E(x)}" aria-label="${E(x)}"><span class="fold doc"><i></i><b>${E(ext(x)||'檔案')}</b></span><span>${E(nm(x))}</span></button>`).join('')}
- catch(e){console.error(e)}finally{dzBusy=0;placeDzp();setTimeout(()=>seat(),60)}}
-// 右邊資料夾後面那片深紫玻璃板：跟著資料夾那排的大小走
-function placeDzp(){if(!window.UB||PANEL)return;const d=$('dz');if(!d)return;let p=$('dzp');if(!p){p=document.createElement('div');p.id='dzp';p.innerHTML='<i class="cn tl"></i><i class="cn br"></i><div class="hd4"><b>桌面</b><span>DESK</span></div><div class="nt" hidden></div>';document.body.append(p)}
- const nt=p.querySelector('.nt'),msg=nums[1]?`下載有 ${nums[1]} 個檔案，到「整理」可以一鍵清空。`:'';nt.textContent=msg;nt.hidden=!msg;const st=document.documentElement.style;st.setProperty('--dzh',(msg?110:56)+'px');
- const r=d.getBoundingClientRect(),vt=VF?VF.y+12:34,vb=VF?VF.bottom+12:12;Object.assign(p.style,{left:Math.round(r.left-14)+'px',width:Math.round(r.width+28)+'px',top:vt+'px',bottom:vb+'px'});p.hidden=!r.width}
+ d.innerHTML=dirs.map(x=>`<button class="f gfb" data-f="${E(x)}" aria-label="${E(x)}" title="${E(x)}">${folder(look(x),!!cnt[x],x,'')}<span class="nm">${E(x)}</span><em>${cnt[x]?cnt[x]+' 個':'空的'}</em></button>`).join('')+files.map(x=>`<button class="f" data-file="${E(x)}" aria-label="${E(x)}"><span class="doc"><i></i><b>${E(ext(x)||'檔案')}</b></span><span class="nm">${E(nm(x))}</span></button>`).join('')}
+ catch(e){console.error(e)}finally{dzBusy=0}}
+
 // 拖進資料夾：在右邊這排把檔案（或資料夾）拖到某個資料夾上放開，就搬進去；同名的自動加編號，不會蓋掉
 const dzMove=async(name,to)=>{if(!name||!to||name==to)return;const src='~/Desktop/'+name,dir='~/Desktop/'+to+'/';let n=name,i=2;const m=name.match(/^(.*?)(\.[^.]*)?$/);while(await desk.fs.exists(dir+n))n=`${m[1]} ${i++}${m[2]||''}`;await desk.fs.rename(src,dir+n);tell(`「${name}」放進「${to}」了。`);dz(true)};
 let dg=null;addEventListener('pointerdown',e=>{const b=window.UB&&e.target.closest?.('#dz .f');if(!b||e.button)return;dg={b,x:e.clientX,y:e.clientY,on:false,name:b.dataset.f||b.dataset.file}},true);
@@ -425,10 +424,11 @@ function placeHandles(){const g=$('cgrip'),z=$('cresz');if(!g||!$('cal'))return;
 // ---------- 桌面上的行事曆可以拖到別的位置、拉右下角放大縮小（只在桌面層）；位置大小會記住 ----------
 window.placeHandles=()=>placeHandles();function calHandles(){if(!window.UB||$('cgrip'))return;const g=document.createElement('div'),z=document.createElement('div');g.id='cgrip';g.className='cgrip';g.title='按住拖曳，移動行事曆';z.id='cresz';z.className='cresz';z.title='按住拖曳，放大縮小';document.body.append(g,z);placeHandles();
  const cur=()=>{try{return JSON.parse(at)}catch{return null}};
- const drag=(el,fn)=>el&&el.addEventListener('pointerdown',e=>{if(e.button||el!=g&&el!=z&&e.target.closest?.('button,input,a,select,textarea,[contenteditable=true],form,.seg2,label'))return;const b0=cur();if(!b0)return;e.preventDefault();el.setPointerCapture(e.pointerId);document.body.classList.add('moving');const x0=e.clientX,y0=e.clientY;
-  const mv=ev=>{const b=fn(b0,ev.clientX-x0,ev.clientY-y0);at=JSON.stringify(b);desk.window.setBounds(b);requestAnimationFrame(placeHandles)},up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up);document.body.classList.remove('moving');LS.put('calBox',cur());fit()};
-  el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)});
- for(const el of[g,document.querySelector('#cal .ch'),document.querySelector('#cal .rail')])drag(el,(b,dx,dy)=>clampCal({...b,x:b.x+dx,y:b.y+dy}));
+ const drag=(el,fn,soft)=>el&&el.addEventListener('pointerdown',e=>{if(e.button)return;if(soft&&e.target.closest?.('button,input,a,select,textarea,[contenteditable=true],form,label,.slot,#ssc,#dz .f,.gs'))return;const b0=cur();if(!b0)return;const x0=e.clientX,y0=e.clientY;let on=!soft;
+  const start=()=>{on=true;el.setPointerCapture(e.pointerId);document.body.classList.add('moving');getSelection()?.removeAllRanges()};if(on){e.preventDefault();start()}
+  const mv=ev=>{if(!on){if(Math.hypot(ev.clientX-x0,ev.clientY-y0)<8)return;start()}const b=fn(b0,ev.clientX-x0,ev.clientY-y0);at=JSON.stringify(b);desk.window.setBounds(b);requestAnimationFrame(placeHandles)},up=()=>{removeEventListener('pointermove',mv,true);removeEventListener('pointerup',up,true);removeEventListener('pointercancel',up,true);if(!on)return;document.body.classList.remove('moving');LS.put('calBox',cur());fit();const stop=k=>{k.stopPropagation();k.preventDefault()};addEventListener('click',stop,{capture:true,once:true});setTimeout(()=>removeEventListener('click',stop,true),60)};
+  addEventListener('pointermove',mv,true);addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true)});
+ const mvFn=(b,dx,dy)=>clampCal({...b,x:b.x+dx,y:b.y+dy});drag(g,mvFn);drag($('cal'),mvFn,true);
  drag(z,(b,dx,dy)=>clampCal({...b,width:b.width+dx,height:b.height+dy}))}
 // ---------- 浮動聊天視窗：永遠在所有視窗最上面（Mac 原生小視窗），可以貼上、拖進圖片 ----------
 const LIBD=()=>wsAbs.replace('/CalendarDesk/brain','/Übersicht/widgets/calendar-desk.widget/lib');
@@ -449,7 +449,7 @@ async function openFloat(q='',pg=''){if(!window.UB||!full||PANEL)return open(pg|
  const seq=await floatCmd('show',x,y,pg||(q?'chat':'home'),String(q).replace(/[\t\n]/g,' '));
  // 視窗沒有回應（例如 Mac 擋下來）：在桌面上照舊打開面板，並寫出原因
  setTimeout(async()=>{let ack='';try{ack=(await desk.fs.readFile(D+'/float.ack','utf8')).trim()}catch{}if(ack==seq)return;let err='';try{err=(await desk.fs.readFile(D+'/float-err.log','utf8')).slice(-300)}catch{}diag('float',{err});
-  await open(pg||(q?'chat':'home'));if(q){say('阿照的視窗這次沒開起來，先在這裡聊。'+(err?'（原因：'+err.slice(0,120)+'）':''),'did');$('ti').value=q;$('tf').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))}else if(err)tell('阿照的視窗這次沒開起來，先用桌面上的。原因：'+err.slice(0,120));ensureFloat(true)},2500)}
+  await ensureFloat(true);await new Promise(r=>setTimeout(r,1500));await floatCmd('show',x,y,pg||(q?'chat':'home'),String(q).replace(/[\t\n]/g,' '));},2500)}
 async function closeFloat(){try{await floatCmd('hide')}catch{}}
 // ---------- 阿照的大腦（桌面層）：真的會動手、有記憶、會派小幫手 ----------
 const CD='~/Library/Application Support/CalendarDesk',WS=CD+'/brain';let wsAbs='';
@@ -553,7 +553,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=24,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=25,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 // 阿照視窗裡按「更新版本」：請桌面那邊去查、去裝（只有桌面那邊能換檔案、重新整理），等它回答
@@ -617,12 +617,12 @@ let at='',scrKey='';
 let VF=null,vfAt=0;
 async function frame(force){if(!window.UB||!full)return null;if(!force&&VF&&Date.now()-vfAt<6e4)return VF;try{const t=await mac.run('/usr/bin/osascript',['-l','JavaScript','-e','ObjC.import("AppKit");var s=$.NSScreen.mainScreen,f=s.frame,v=s.visibleFrame;JSON.stringify([f.size.width,f.size.height,v.origin.x,v.origin.y,v.size.width,v.size.height])'],null,8000),[W,H,x,y,w,h]=JSON.parse(t),k=innerWidth/W||1;VF={x:x*k,y:(H-(y+h))*k,w:w*k,h:h*k,bottom:y*k};vfAt=Date.now();diag('frame',{top:Math.round(VF.y),bottom:Math.round(VF.bottom),left:Math.round(VF.x)})}catch(e){diag('frame',{error:String(e.message||e).slice(0,120)})}
  if(VF){const s=document.documentElement.style;s.setProperty('--vt',Math.round(VF.y+12)+'px');s.setProperty('--vb',Math.round(VF.bottom+12)+'px')}return VF}
-const area=()=>{const v=VF||{x:0,y:Math.max(0,Math.min(40,screen.availTop??0)),w:innerWidth,h:innerHeight-Math.max(0,Math.min(40,screen.availTop??0))},dzw=$('dz')?.getBoundingClientRect().width||0,x=v.x+16,y=v.y+12,r=Math.min(v.x+v.w,innerWidth-(dzw?dzw+26+14+18:16));return{x,y,w:Math.max(500,r-x),h:v.h-24}};
+const area=()=>{const t=Math.max(0,Math.min(40,screen.availTop??0)),v=VF||{x:0,y:t,w:innerWidth,h:innerHeight-t};return{x:v.x+8,y:v.y+8,w:v.w-16,h:v.h-16}};
 const calTop=()=>area().y;
-function clampCal(b){const A=area(),w=Math.round(Math.max(Math.min(900,A.w),Math.min(b.width,A.w))),h=Math.round(Math.max(Math.min(600,A.h),Math.min(b.height||A.h,A.h)));return{x:Math.round(Math.max(A.x,Math.min(A.x+A.w-w,b.x))),y:Math.round(Math.max(A.y,Math.min(A.y+A.h-h,b.y))),width:w,height:h}}
-async function seat(force){if(!onDesk)return;await frame(force);const key=innerWidth+'x'+innerHeight+JSON.stringify(VF)+($('dz')?.getBoundingClientRect().width|0);if(!force&&at&&key==scrKey)return;try{const A=area();let b={x:Math.round(A.x),y:Math.round(A.y),width:Math.round(A.w),height:Math.round(A.h)};const cb=window.UB&&!force&&LS.get('calBox');if(cb)b=clampCal(cb);const s=JSON.stringify(b);scrKey=key;if(s==at)return;await desk.window.setBounds(b);at=s;fit();tuck()}catch(e){console.error(e)}}
+function clampCal(b){const A=area(),w=Math.round(Math.max(Math.min(1000,A.w),Math.min(b.width,A.w))),h=Math.round(Math.max(Math.min(620,A.h),Math.min(b.height||A.h,A.h)));return{x:Math.round(Math.max(A.x,Math.min(A.x+A.w-w,b.x))),y:Math.round(Math.max(A.y,Math.min(A.y+A.h-h,b.y))),width:w,height:h}}
+async function seat(force){if(!onDesk)return;await frame(force);const key=innerWidth+'x'+innerHeight+JSON.stringify(VF);if(!force&&at&&key==scrKey)return;try{const A=area(),w=Math.round(Math.min(A.w*.94,1720)),h=Math.round(Math.min(A.h*.92,1100));let b={x:Math.round(A.x+(A.w-w)/2),y:Math.round(A.y+(A.h-h)/2),width:w,height:h};const cb=window.UB&&!force&&LS.get('calBox');if(cb)b=clampCal(cb);const s=JSON.stringify(b);scrKey=key;if(s==at)return;await desk.window.setBounds(b);at=s;fit();tuck()}catch(e){console.error(e)}}
 // 「重新排版」：忘掉手動拖的位置，照現在的螢幕重排一次
-async function autoLayout(force){LS.put('calBox',null);at='';scrKey='';await seat(true);if(force)tell('排好了：避開選單列、Dock 和右邊的資料夾。')}
+async function autoLayout(force){LS.put('calBox',null);at='';scrKey='';await seat(true);}
 setInterval(seat,15000);addEventListener('resize',()=>setTimeout(seat,300));
 // 別的視窗永遠在前面：我們一被點到，立刻把原本在前面的推回來。推不動就等手離開再讓位
 let yt;const yieldTo=()=>{if(window.UB)return;clearTimeout(yt);yt=setTimeout(()=>{const a=document.activeElement;if(onDesk&&document.hasFocus()&&!page&&!document.querySelector('dialog[open]')&&!(a?.isContentEditable||a?.tagName=='INPUT'))mac.front(JSON.parse(at),'hand').catch(()=>{})},700)};
@@ -634,7 +634,7 @@ $('g6').onclick=async()=>{if(!await allow())return;const v=!onDesk;if(v&&!over){
 $('g7').onclick=async()=>{if(!await allow())return;const m=await setLogin(!LS.get('login'));if(m)tell(m)};
 async function begin(){$('hg').disabled=true;await desk.permissions.request(['full-access','overlay','menu-bar','notifications','shortcuts']).catch(()=>({}));await states();if(!full){const s=await desk.permissions.state().catch(()=>({}));return hi('還差一個允許','沒有這個權限，就不能整理檔案和寫進行事曆。','再開一次',s['full-access']=='denied'?async()=>{await desk.permissions.manage().catch(()=>{});await states();if(full){await start();setup()}}:begin)}await start();await setup()}
 async function start(){if(!full)return;try{shot=await mac.shotsOn()}catch{}drawSet();await refreshFolders();count();autoTidy();syncSoon();brain.useBrain(desk,await mac.homeDir());if(!LS.get('icon'))mac.iconSize(64).then(()=>LS.put('icon',64)).catch(e=>console.error(e));setTimeout(checkBrain,4000);if(LS.get('look')!=3)mac.wallpaper(wall()).then(r=>{LS.put('look',3);LS.put('wall',{was:r.was||LS.get('wall')?.was||''})}).catch(e=>console.error(e))}
-const told=new Set();function tick(){if(PANEL)return;const t=iso(new Date());if(vw=='today'&&hm2(new Date())!=dashMin)dash();getWx();if(t!=today){if(cur==today.slice(0,7))cur=t.slice(0,7);today=t;draw();goals();desk?.fs&&desk.app.dock.setIcon(icon(256)).catch(()=>{})}
+const told=new Set();function tick(){if(PANEL)return;const t=iso(new Date());if(vw=='today'&&hm2(new Date())!=dashMin)dash();getWx();if(t!=today){if(cur==today.slice(0,7))cur=t.slice(0,7);today=t;gM=t.slice(0,7);gY=t.slice(0,4);sday=t;draw();goals();desk?.fs&&desk.app.dock.setIcon(icon(256)).catch(()=>{})}
  for(const x of all())if(!x.done&&x.date&&x.time){const[h,m]=x.time.split(':'),at=day(x.date).getTime()+(h*60+ +m-(x.remind||0))*6e4,k=x.id+at;if(Date.now()>=at&&Date.now()-at<9e4&&!told.has(k)){told.add(k);pose('alert',9000);Zhao.say(line(x)+'。時間差不多了。',0,30000);tell('提醒：'+line(x));if(!set.sync)desk?.notification?.show({body:line(x).slice(0,300)}).catch(()=>{})}}}
 // 出門提醒：接下來 24 小時、有寫地點的行程，算好交通時間；出門前 15 分鐘先講一次，該出門時再講一次
 window.deskTrips=()=>{const now=Date.now();return all().filter(x=>!x.done&&x.where&&x.date&&x.time).map(x=>({id:x.id,title:x.title,where:x.where,date:x.date,time:x.time,when:`${md(x.date)} ${x.time}`,at:new Date(`${x.date}T${x.time}:00`).getTime()})).filter(x=>x.at>now&&x.at-now<864e5)};
