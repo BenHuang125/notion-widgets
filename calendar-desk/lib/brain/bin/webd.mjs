@@ -118,21 +118,23 @@ const tpl=(v,P0)=>typeof v=='string'?v.replace(/\{\{(\w+)\}\}/g,(_,k)=>P0[k]??''
 async function step(s,P0){const g=k=>tpl(s[k],P0),L=()=>{const o={};for(const k of['css','role','name','label','placeholder','text','nth','exact'])if(s[k]!=null)o[k]=tpl(s[k],P0);return o};
  switch(s.do){case'open':return open(g('url'));case'click':return click(L());case'fill':return fill(L(),g('value'));case'select':return select(L(),g('option'));case'check':return check(L(),s.on!==false);case'press':return press(g('key'));
   case'wait':if(s.text){await P().getByText(g('text'),{exact:false}).first().waitFor({timeout:s.ms||15000});return'看到了「'+g('text')+'」'}await P().waitForTimeout(Math.min(+s.ms||800,10000));return'等了一下';
+  case'table':{const rows=await P().evaluate(([css,max])=>[...document.querySelectorAll(css)].slice(0,max).map(r=>[...r.querySelectorAll('th,td')].map(c=>c.innerText.replace(/\s+/g,' ').trim()).filter(Boolean).join(' | ')||r.innerText.replace(/\s+/g,' ').trim()).filter(Boolean),[g('css')||'table tr',+s.max||40]);
+   if(!rows.length)throw new Error('找不到結果表格（'+g('css')+'）');return'— 結果 —\n'+rows.map(r=>'- '+r).join('\n')}
   case'expect':{const t=await P().evaluate(()=>document.body.innerText);if(!t.includes(g('text')))throw new Error('沒看到「'+g('text')+'」');return'確認看到「'+g('text')+'」'}
   default:throw new Error('不認得的步驟：'+s.do)}}
-async function run(name,params){const f=siteFile(name);if(!fs.existsSync(f))throw new Error('還沒學會「'+name+'」，要一步一步做，做成功後用 web save 記下來。');
- const S=JSON.parse(fs.readFileSync(f,'utf8')),P0=typeof params=='string'?JSON.parse(params||'{}'):params||{};const out=[];
+async function run(name,params,inline){let S,f='';if(inline){S={steps:typeof inline=='string'?JSON.parse(inline):inline};if(!Array.isArray(S.steps))throw new Error('步驟要是一串。')}else{f=siteFile(name);if(!fs.existsSync(f))throw new Error('還沒學會「'+name+'」，要一步一步做，做成功後用 web save 記下來。');S=JSON.parse(fs.readFileSync(f,'utf8'))}
+ const P0=typeof params=='string'?JSON.parse(params||'{}'):params||{};const out=[];let table='';
  for(let i=0;i<S.steps.length;i++){let r;try{r=await step(S.steps[i],P0)}catch(e){out.push(`✗ 第 ${i+1} 步（${JSON.stringify(S.steps[i]).slice(0,120)}）沒成功：${String(e.message).split("\n")[0].slice(0,200)}`);out.push('— 從這裡改成一步一步做（下面是現在頁面上的東西），做完記得用 web save 更新步驟 —');out.push(await snap().catch(()=>''));return out.join('\n')}
-  out.push(`✓ ${i+1}. ${r.split('\n')[0]}`);if(/⚠ 停/.test(r)){out.push(r.split('\n').filter(x=>/⚠/.test(x)).join('\n'));return out.join('\n')}}
- S.used=(S.used||0)+1;S.last=new Date().toISOString();fs.writeFileSync(f,JSON.stringify(S,null,1));out.push(await text().then(t=>'— 最後的頁面 —\n'+t.slice(0,1200)));return out.join('\n')}
+  if(/^— 結果 —/.test(r)){table=r;out.push(`✓ ${i+1}. 讀出結果`);continue}out.push(`✓ ${i+1}. ${r.split('\n')[0]}`);if(/⚠ 停/.test(r)){out.push(r.split('\n').filter(x=>/⚠/.test(x)).join('\n'));return out.join('\n')}}
+ if(f){S.used=(S.used||0)+1;S.last=new Date().toISOString();fs.writeFileSync(f,JSON.stringify(S,null,1))}out.push(table||await text().then(t=>'— 最後的頁面 —\n'+t.slice(0,1200)));return out.join('\n')}
 function save(name,steps,note=''){let S=typeof steps=='string'?JSON.parse(steps):steps;if(!Array.isArray(S))S=S.steps;if(!Array.isArray(S)||!S.length)throw new Error('steps 要是一串步驟。');
- const OK=['open','click','fill','select','check','press','wait','expect'];for(const s of S){if(!OK.includes(s.do))throw new Error('步驟只能用：'+OK.join('、'));if(s.do=='open'&&badUrl(String(s.url).replace(/\{\{\w+\}\}/g,'x')))throw new Error('步驟裡的網址不能開：'+s.url)}
+ const OK=['open','click','fill','select','check','press','wait','expect','table'];for(const s of S){if(!OK.includes(s.do))throw new Error('步驟只能用：'+OK.join('、'));if(s.do=='open'&&badUrl(String(s.url).replace(/\{\{\w+\}\}/g,'x')))throw new Error('步驟裡的網址不能開：'+s.url)}
  fs.mkdirSync(SITES,{recursive:true});const f=siteFile(name);let old={};try{old=JSON.parse(fs.readFileSync(f,'utf8'))}catch{}
  fs.writeFileSync(f,JSON.stringify({name,note:note||old.note||'',steps:S,used:old.used||0,saved:new Date().toISOString()},null,1));return'記下來了：'+name+'（'+S.length+' 步）'}
 function sites(){try{return fs.readdirSync(SITES).filter(f=>f.endsWith('.json')).map(f=>{const s=JSON.parse(fs.readFileSync(path.join(SITES,f),'utf8'));return`${f.slice(0,-5)}：${s.note||''}（${s.steps.length} 步，用過 ${s.used||0} 次）`}).join('\n')||'還沒學會任何網站'}catch{return'還沒學會任何網站'}}
 // ---------- 指令 ----------
 const CMDS={open:a=>open(a[0]),snap:a=>browser().then(()=>snap(a[0]||'')),text:a=>browser().then(()=>text(a[0]||'')),click:a=>click(a[0]),fill:a=>fill(a[0],a[1]),select:a=>select(a[0],a[1]),check:a=>check(a[0],a[1]!='off'),press:a=>press(a[0]),
- back:async()=>{await P().goBack({timeout:15000});return after('回上一頁')},shot:()=>shot(),run:a=>browser().then(()=>run(a[0],a[1])),save:async a=>save(a[0],a[1],a[2]),sites:async()=>sites(),
+ back:async()=>{await P().goBack({timeout:15000});return after('回上一頁')},shot:()=>shot(),run:a=>browser().then(()=>run(a[0],a[1])),do:a=>browser().then(()=>run('',a[1]||'{}',a[0])),save:async a=>save(a[0],a[1],a[2]),sites:async()=>sites(),
  forget:async a=>{const f=siteFile(a[0]);if(fs.existsSync(f))fs.renameSync(f,f+'.forgotten');return'忘記了：'+a[0]},url:async()=>P()?.url()||'（還沒打開網頁）',
  stop:async()=>{setTimeout(()=>process.exit(0),100);return'關掉了'},ping:async()=>'ok'};
 let chain=Promise.resolve();

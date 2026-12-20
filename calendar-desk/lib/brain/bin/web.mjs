@@ -9,6 +9,7 @@ if(!cmd){console.log(`用法（每個動作都會經過安全規則）：
   web click 編號|定位      按下去（定位例：'{"role":"button","name":"送出"}'、'{"text":"28"}'）
   web fill 編號|定位 值    填欄位；姓名寫 @name、手機寫 @phone（只准填這兩種個人資料）
   web select 編號|定位 選項 / web check 編號|定位 [off] / web press Enter / web back / web shot
+  web do '[步驟…]'                  一次做一整串步驟（跟 save 的步驟格式一樣），只等一次
   web run 網站名 '{"參數":"值"}'     照學會的步驟直接跑
   web save 網站名 '[步驟…]' '說明'   成功後把步驟記下來
   web sites / web forget 網站名 / web stop`);process.exit(0)}

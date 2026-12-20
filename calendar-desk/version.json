@@ -1,6 +1,6 @@
 {
- "v": 39,
- "notes": "第 39 版：阿照的對話框改成深紫玻璃、固定不亂跳、內容一項一行排好；修好按鈕只顯示一個英文字母的錯誤",
+ "v": 40,
+ "notes": "第 40 版：阿照重建成四層：明顯的事直接做、小腦袋快速分流、固定流程一次做完、沒見過的才讓大腦想；每件事記錄花了幾秒",
  "files": [
   "index.jsx",
   "lib/agent.js",
@@ -21,6 +21,7 @@
   "lib/brain/bin/webd.mjs",
   "lib/brain/memory.md",
   "lib/brain/my-changes.md",
+  "lib/brain/router.md",
   "lib/float.jxa.js",
   "lib/forms.js",
   "lib/gmap.js",

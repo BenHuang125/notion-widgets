@@ -69,10 +69,12 @@ export async function agent(prompt,{cwd,session='',model='sonnet',turns=80,onSte
 const q=s=>"'"+String(s).replace(/'/g,"'\\''")+"'";
 const LIVE_ARGS=(m,ws)=>['-p','--input-format','stream-json','--output-format','stream-json','--verbose','--include-partial-messages','--model',m,'--max-turns','200',
  '--allowedTools',TOOLS,'--permission-mode','dontAsk','--setting-sources','project','--settings',HOOKS(ws),'--strict-mcp-config','--mcp-config','{"mcpServers":{}}','--add-dir',home,'--no-chrome'];
-let W='',reader=null,onEv=null;
+// 一直開著的大腦可以有好幾個（阿照本人、分流用的小腦袋），各自一個資料夾、各自的輸入輸出檔
+export function live(argsOf){let W='',reader=null,onEv=null;
+
 // 叫醒大腦：已經在跑就沿用（不打斷手上的事）；restart=true 時重開（例如規則換新了，而且它閒著）
-export async function daemon({cwd,model='opus',restart=false}={}){await find();W=cwd;const env=ENV.filter(x=>x!='-u').map(k=>'-u '+k).join(' '),id=Date.now();
- const run=`${[...LIVE_ARGS(model,cwd)].map(q).join(' ')}`;
+async function daemon({cwd,model='opus',restart=false}={}){await find();W=cwd;const env=ENV.filter(x=>x!='-u').map(k=>'-u '+k).join(' '),id=Date.now();
+ const run=`${[...(argsOf||LIVE_ARGS)(model,cwd)].map(q).join(' ')}`;
  const sh=`cd ${q(cwd)} || exit 1
 P=brain.pid; alive(){ [ -f $P ] && kill -0 "$(cat $P)" 2>/dev/null; }
 if alive && [ ${restart?1:0} = 0 ]; then echo running; exit 0; fi
@@ -86,7 +88,7 @@ sleep 0.2; echo started`;
 // 從上次讀到的位置（位元組）接著讀大腦的輸出；每一行交給 on(事件, 讀到的位置)
 // 每秒短短問一次「紀錄本有沒有新的」（不用一直開著的接收線：在 Übersicht 裡那種線會無聲無息斷掉）
 // pos 是讀到的位元組位置；只吃完整的行，半行留到下次；記著的位置比檔案大（檔案換新過）就從頭讀
-export function follow(cwd,from,on){unfollow();onEv=on;const me={};reader=me;let pos=Math.max(0,from|0);const enc=new TextEncoder();
+function follow(cwd,from,on){unfollow();onEv=on;const me={};reader=me;let pos=Math.max(0,from|0);const enc=new TextEncoder();
  const tick=async()=>{if(reader!==me)return;let wait=800;
   try{const r=await D.childProcess.exec(`cd ${q(cwd)} && touch brain-out.jsonl && s=$(wc -c < brain-out.jsonl | tr -d ' ') && f=${pos} && { [ "$f" -le "$s" ] || f=0; } && echo "@@$f" && tail -c +$((f+1)) brain-out.jsonl | head -c 300000`);
    if(reader!==me)return;const o=r.stdout||'',k=o.indexOf('\n');if(o.startsWith('@@')&&k>0){pos=+o.slice(2,k)||0;const body=o.slice(k+1),end=body.lastIndexOf('\n');
@@ -94,12 +96,18 @@ export function follow(cwd,from,on){unfollow();onEv=on;const me={};reader=me;let
   catch(x){wait=2000}
   if(reader===me)setTimeout(tick,wait)};
  tick();return me}
-export function unfollow(){reader=null}
+function unfollow(){reader=null}
 // 說一句話：文字加上可有可無的圖片
-export async function send(text,images=[]){const content=[...images.map(i=>({type:'image',source:{type:'base64',media_type:i.type,data:i.data}})),{type:'text',text}];
+async function send(text,images=[]){const content=[...images.map(i=>({type:'image',source:{type:'base64',media_type:i.type,data:i.data}})),{type:'text',text}];
  await D.fs.appendFile(W+'/brain-in.jsonl',JSON.stringify({type:'user',message:{role:'user',content}})+'\n','utf8')}
 // 停下手上這件（官方的中斷指令）
-export async function interrupt(){await D.fs.appendFile(W+'/brain-in.jsonl',JSON.stringify({type:'control_request',request_id:'stop'+Date.now(),request:{subtype:'interrupt'}})+'\n','utf8').catch(()=>{})}
+async function interrupt(){await D.fs.appendFile(W+'/brain-in.jsonl',JSON.stringify({type:'control_request',request_id:'stop'+Date.now(),request:{subtype:'interrupt'}})+'\n','utf8').catch(()=>{})}
 // 大腦還活著嗎（看 brain.pid）
-export async function alive(){try{const r=await D.childProcess.exec(`cd ${q(W)} && [ -f brain.pid ] && kill -0 "$(cat brain.pid)" 2>/dev/null && echo yes || echo no`);return /yes/.test(r.stdout)}catch{return true}}
-export async function brainErr(){try{return(await D.fs.readFile(W+'/brain-err.log','utf8')).slice(-400)}catch{return''}}
+async function alive(){try{const r=await D.childProcess.exec(`cd ${q(W)} && [ -f brain.pid ] && kill -0 "$(cat brain.pid)" 2>/dev/null && echo yes || echo no`);return /yes/.test(r.stdout)}catch{return true}}
+async function brainErr(){try{return(await D.fs.readFile(W+'/brain-err.log','utf8')).slice(-400)}catch{return''}}
+
+return{daemon,follow,unfollow,send,interrupt,alive,brainErr}}
+const main=live();export const{daemon,follow,unfollow,send,interrupt,alive,brainErr}=main;
+// 分流用的小腦袋：最快的模型、不給任何工具、每次只回一行 JSON（規則在它資料夾的 CLAUDE.md）
+export const ROUTER_ARGS=(m,ws)=>['-p','--input-format','stream-json','--output-format','stream-json','--verbose','--model',m,'--max-turns','1','--tools','','--permission-mode','dontAsk','--setting-sources','project','--strict-mcp-config','--mcp-config','{"mcpServers":{}}','--disable-slash-commands','--no-chrome','--no-session-persistence'];
+export const router=live(ROUTER_ARGS);
