@@ -1,0 +1,26 @@
+#!/bin/bash
+# 裝「看不見的瀏覽器」要用的兩樣東西到阿照自己的資料夾（不用管理員密碼）：
+#  1. Node（官方 nodejs.org 下載，用官方公布的 SHA-256 核對，不符就不裝）
+#  2. playwright-core（微軟官方、沒有任何相依套件；用 npm 公布的 SHA-512 核對，版本固定）
+# 瀏覽器本身用這台 Mac 已經裝好的 Google Chrome，不另外下載。
+set -e
+D="$HOME/Library/Application Support/CalendarDesk"; R="$D/rt"; mkdir -p "$R"; cd "$R"
+PWV=1.65.2; PWI='sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA=='
+A=$(uname -m); [ "$A" = arm64 ] || A=x64
+if [ ! -x node/bin/node ]; then
+  S=$(/usr/bin/curl -fsSL -m 30 https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt)
+  F=$(printf '%s\n' "$S" | /usr/bin/awk '{print $2}' | /usr/bin/grep -E "^node-v22\.[0-9]+\.[0-9]+-darwin-$A\.tar\.gz$" | head -1)
+  [ -n "$F" ] || { echo "沒找到 Node 的下載檔"; exit 1; }
+  SUM=$(printf '%s\n' "$S" | /usr/bin/awk -v f="$F" '$2==f{print $1}')
+  /usr/bin/curl -fsSL -m 300 -o n.tgz "https://nodejs.org/dist/latest-v22.x/$F"
+  echo "$SUM  n.tgz" | /usr/bin/shasum -a 256 -c - >/dev/null || { /bin/rm -f n.tgz; echo "Node 下載檔核對不符，沒有安裝"; exit 1; }
+  /bin/rm -rf node.new; mkdir node.new; /usr/bin/tar xzf n.tgz -C node.new --strip-components=1; /bin/rm -f n.tgz; /bin/rm -rf node; /bin/mv node.new node
+fi
+if [ "$(cat pw.ver 2>/dev/null)" != "$PWV" ]; then
+  /usr/bin/curl -fsSL -m 120 -o pw.tgz "https://registry.npmjs.org/playwright-core/-/playwright-core-$PWV.tgz"
+  GOT="sha512-$(/usr/bin/openssl dgst -sha512 -binary pw.tgz | /usr/bin/base64 | tr -d '\n')"
+  [ "$GOT" = "$PWI" ] || { /bin/rm -f pw.tgz; echo "瀏覽器控制程式核對不符，沒有安裝"; exit 1; }
+  /bin/rm -rf node_modules/playwright-core; mkdir -p node_modules/playwright-core; /usr/bin/tar xzf pw.tgz -C node_modules/playwright-core --strip-components=1; /bin/rm -f pw.tgz; echo "$PWV" > pw.ver
+fi
+[ -d "/Applications/Google Chrome.app" ] || [ -d "$HOME/Applications/Google Chrome.app" ] || { echo "nochrome"; exit 1; }
+"$R/node/bin/node" -e "import('$R/node_modules/playwright-core/index.mjs').then(()=>console.log('ok'))"

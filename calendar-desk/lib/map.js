@@ -164,7 +164,6 @@ async function gExtra(p){const box=$('mgx');if(!box||!p.g?.id)return;box.innerHT
  ${d.reviews.length?`<div class="grv">${d.reviews.map(r=>`<button type="button" class="rv"><span class="h"><b class="sr">${'★'.repeat(Math.round(r.stars))}</b> ${E(r.who)}<i>${E(r.when)}</i></span><span class="tx">${E(r.text)}</span></button>`).join('')}<small>評論來自 Google 地圖</small></div>`:''}`;
  box.querySelectorAll('.rv').forEach(b=>b.onclick=()=>b.classList.toggle('full'));
  box.querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>{const f=d.photos[+b.dataset.ph];cfShow(`<img class="gbig" src="${E(f.u)}" alt="">${f.by?`<small>照片：${E(f.by)}</small>`:''}`,[['關閉',cfClose,1]]);$('mcf').classList.add('mph')})}
-const BOOKSTEP={'':'在背後打開訂位頁',navigate:'打開店家的訂位頁',find:'找訂位按鈕',computer:'選日期、時間、人數',form_input:'填姓名、電話（只存在你的 Mac）',read_page:'確認填好的資料',get_page_text:'確認填好的資料',Read:'等你按「確認送出」'};
 function cfShow(html,btns){cfClose();const d=document.createElement('div');d.className='mcf';d.id='mcf';d.innerHTML=html+`<div class="ops">${btns.map(([t,,k],i)=>`<button type="button" data-i="${i}"${k?' class="k"':''}>${E(t)}</button>`).join('')}</div>`;d.querySelector('.ops').onclick=e=>{const b=e.target.closest('[data-i]');if(b)btns[+b.dataset.i][1]()};$('mc').append(d)}
 function cfClose(){$('mcf')?.remove()}
 // 距離：2 公里內寫走路幾分，再遠就寫幾公里
@@ -182,28 +181,11 @@ const sec={job:null,
  // 改時間、人數（訂位時順便填聯絡資料；只存在這台 Mac）
  when(p,next){const j=this.start(p),me=LS.get('me')||{},T=[];for(let h=7;h<24;h++)for(const m of['00','30'])T.push(`${p2(h)}:${m}`);
   strip.form(next=='book'?1:2,`${next=='book'?'訂位':'行程'}的時間${next=='book'?'、人數和聯絡資料':''}：`,`<input type="date" id="fwd" value="${j.date}" min="${isoDay(new Date())}"><select id="fwt">${T.map(x=>`<option${x==j.time?' selected':''}>${x}</option>`).join('')}</select>${next=='book'?`<select id="fwp">${[1,2,3,4,5,6,7,8,10,12].map(n=>`<option value="${n}"${n==j.people?' selected':''}>${n} 位</option>`).join('')}</select><input id="fwn" placeholder="訂位姓名" value="${E(me.name||'')}"><input id="fwh" placeholder="手機號碼" inputmode="tel" value="${E(me.phone||'')}">`:''}`,next=='book'?'幫我填訂位':'加進行程',()=>{
-   j.date=$('fwd').value||j.date;j.time=$('fwt').value||j.time;if(next=='book'){j.people=+$('fwp').value||2;LS.put('mppl',j.people);const n=$('fwn').value.trim(),h=$('fwh').value.replace(/[^\d+]/g,'');if(!n||h.length<8){strip.say('訂位要姓名和手機號碼，填好再按一次。','sorry');return false}LS.put('me',{name:n,phone:h});this.book(p)}else this.trip(p);return true})},
- // 訂位：阿照在背後（Chrome 藏著）填好 → 書桌跳出確認卡 → Ben 在書桌按「確認送出」→ 阿照在背後送出 → 結果回到書桌
- async book(p){const j=this.start(p),me=LS.get('me')||{};if(!me.name||!me.phone)return this.when(p,'book');
-  const H=await mac.homeDir(),CF=H+'/Library/Application Support/CalendarDesk/confirm.json';
-  await window.deskWrite?.('confirm.json',JSON.stringify({go:null,at:Date.now()}));
-  await window.deskWrite?.('approve.json',JSON.stringify({until:Date.now()+12*6e4,what:'訂位',place:p.n}));
-  const steps=[];const prog=k=>{const s=BOOKSTEP[k];if(s&&steps.at(-1)!=s)steps.push(s);strip.ask(1,`正在背後幫你填「${p.n}」的訂位（${md(j.date)} ${j.time}、${j.people} 位）…`,[['停下來',()=>{this.ctl?.abort()}]],1,steps)};prog('');
-  let r=null,ready=null;this.ctl=new AbortController();
-  try{r=J(await window.deskWeb(GP.bookTask(p.g,{date:j.date,time:j.time,people:j.people,name:me.name,phone:me.phone},CF),{read:CF,turns:80,idle:240000,max:10*6e4,what:'訂位',signal:this.ctl.signal,onStep:k=>prog(k),
-    onText:x=>{const m=String(x).match(/READY\s*(\{[\s\S]*\})/);if(!m||ready)return;try{ready=JSON.parse(m[1])}catch{ready={}}if(ready.fee)return;this.confirm(p,ready)}}))||{ok:false,stop:'訂位頁沒有回應'}}
-  catch(e){r={ok:false,stop:e.code=='cancelled'?'你按了停下來':window.deskSay?.(e)||String(e.message||e).slice(0,80)}}
-  this.off();cfClose();
-  if(r?.ok){j.booked=1;j.code=r.code||'';strip.ask(2,'訂好了，接著幫你加進行程。',[]);cfShow(`<div class="ok">✓</div><h5 style="text-align:center">訂好了</h5><div class="kv"><span>店家</span>${E(p.n)}<span>時間</span>${E(r.at||`${md(j.date)} ${j.time}`)}、${r.people||j.people} 位${r.code?`<span>訂位編號</span>${E(r.code)}`:''}${r.site?`<span>網站</span>${E(r.site)}`:''}</div>`,[['好',()=>{cfClose();this.trip(p)},1]]);}
-  else if(this.cancelled){this.cancelled=0;this.offer(p)}
-  else strip.ask(1,`沒有訂成：${r?.stop||'訂位頁沒有回應'}。`,[['再試一次',()=>this.book(p),1],['改時間／人數',()=>this.when(p,'book')],['讓我自己看訂位頁',()=>window.deskShowChrome?.()],['不訂了',()=>this.offer(p)]])},
- // 確認卡（在書桌上）：你按「確認送出」阿照才會送出
- confirm(p,x){const j=this.job,me=LS.get('me')||{},ph=String(me.phone||''),mask=ph.length>6?ph.slice(0,4)+'-•••-'+ph.slice(-3):ph;
-  cfShow(`<h5>確認訂位</h5><div class="kv"><span>店家</span>${E(p.n)}<span>時間</span>${E(x.at||`${md(j.date)} ${j.time}`)}<span>人數</span>${x.people||j.people} 位<span>姓名</span>${E(me.name||'')}<span>電話</span>${E(mask)}${x.site?`<span>網站</span>${E(x.site)}`:''}</div>${x.notes?`<p class="cfn">${E(x.notes)}</p>`:''}`,
-   [['確認送出',async()=>{await window.deskWrite?.('approve.json',JSON.stringify({until:Date.now()+5*6e4,what:'訂位',place:p.n,submit:true}));await window.deskWrite?.('confirm.json',JSON.stringify({go:true,at:Date.now()}));cfShow(`<h5>送出中…</h5><p class="cfn">阿照在背後按送出，等訂位網站回覆。</p>`,[])},1],
-    ['修改',async()=>{this.cancelled=1;await window.deskWrite?.('confirm.json',JSON.stringify({go:false}));cfClose();this.when(p,'book')}],
-    ['不訂了',async()=>{this.cancelled=1;await window.deskWrite?.('confirm.json',JSON.stringify({go:false}));cfClose()}]])},
- off(){window.deskWrite?.('approve.json',JSON.stringify({until:0}))},
+   j.date=$('fwd').value||j.date;j.time=$('fwt').value||j.time;if(next=='book'){j.people=+$('fwp').value||2;LS.put('mppl',j.people);const n=$('fwn').value.trim(),h=$('fwh').value.replace(/[^\d+]/g,'');if(!n||h.length<8){strip.say('訂位要姓名和手機號碼，填好再按一次。','sorry');return false}LS.put('me',{name:n,phone:h});window.deskMe?.({name:n,phone:h});this.book(p)}else this.trip(p);return true})},
+ // 訂位：交給阿照在背後用看不見的瀏覽器做完（不開任何視窗、直接送出），訂好它自己加行程、擬好 LINE 給你按
+ book(p){const j=this.start(p),me=LS.get('me')||{};if(!me.name||!me.phone)return this.when(p,'book');window.deskMe?.(me);const g=p.g||{};
+  window.deskTell?.(`幫我訂位：${p.n}${g.addr?`（${g.addr}）`:''}，${j.date} ${j.time}，${j.people} 位。${g.site?`店家網站：${g.site}。`:''}${g.url?`Google 地圖：${g.url}。`:''}${g.phone?`電話：${g.phone}。`:''}`);
+  strip.ask(1,`阿照在背後幫你訂「${p.n}」${md(j.date)} ${j.time}、${j.people} 位，訂好就告訴你。`,[['停下來',()=>{window.deskStop?.();strip.quick()}]])},
  async trip(p){const j=this.start(p),g=p.g||{};const id=window.deskAddEvent?.({title:j.booked?`${p.n}（已訂位 ${j.people} 位）`:p.n,where:`${p.n}${g.addr?' '+g.addr:''}`,date:j.date,time:j.time});
   if(!id){strip.say('行程沒有加成功，再按一次。','sorry');return}j.ev=id;LS.put('tp:'+id,{where:`${p.n}${g.addr?' '+g.addr:''}`,n:p.n,ll:p.ll,c:p.c});
   let t=null;try{for(let k=0;k<4&&!t;k++){if(k)await new Promise(r=>setTimeout(r,700));t=(await trips()).find(x=>x.id==id)}}catch(e){window.deskDiag?.('trip',{e:String(e.message||e).slice(0,100)})}

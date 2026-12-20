@@ -1,0 +1,6 @@
+#!/bin/bash
+# 阿照的看不見瀏覽器（規則在 webd.mjs）
+D="$HOME/Library/Application Support/CalendarDesk"
+N="$D/rt/node/bin/node"
+[ -x "$N" ] || { echo "✗ 看不見的瀏覽器還在安裝，等一兩分鐘再試（或請 Ben 重開書桌）。"; exit 1; }
+exec "$N" "$(dirname "$0")/web.mjs" "$@"

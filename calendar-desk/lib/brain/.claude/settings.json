@@ -1,8 +1,7 @@
 {
   "hooks": {
     "PreToolUse": [
-      { "matcher": "Bash|Write|Edit", "hooks": [ { "type": "command", "command": "/bin/bash \"$CLAUDE_PROJECT_DIR/bin/guard\"" } ] },
-      { "matcher": "mcp__claude-in-chrome__.*", "hooks": [ { "type": "command", "command": "/bin/bash \"$CLAUDE_PROJECT_DIR/bin/guard-web\"" } ] }
+      { "matcher": "Bash|Write|Edit|Read|Grep|Glob", "hooks": [ { "type": "command", "command": "/bin/bash \"$CLAUDE_PROJECT_DIR/bin/guard\"" } ] }
     ]
   },
   "env": { "PATH": "__WS__/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" }

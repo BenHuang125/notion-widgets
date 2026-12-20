@@ -1,5 +1,0 @@
-#!/bin/bash
-# 阿照用 Chrome 前的安全檢查（規則在 guard-web.js）。檢查本身出錯時一律擋下，不會因為出錯就放行。
-out=$(/usr/bin/osascript -l JavaScript "$(dirname "$0")/guard-web.js" 2>/dev/null); rc=$?
-if [ $rc -ne 0 ]; then echo "安全檢查沒有跑成功，這個瀏覽器動作先不做。" >&2; exit 2; fi
-printf '%s' "$out"; exit 0

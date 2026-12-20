@@ -5,6 +5,12 @@ deny(){ echo "$1" >&2; exit 2; }
 get(){ printf '%s' "$j" | /usr/bin/plutil -extract "$1" raw -o - - 2>/dev/null; }
 cmd=$(get tool_input.command | head -c 8000)
 path=$(get tool_input.file_path)
+tool=$(get tool_name)
+# 讀檔、搜尋：只擋 Ben 的姓名手機和瀏覽器的私人資料
+if [ "$tool" = Read ] || [ "$tool" = Grep ] || [ "$tool" = Glob ]; then
+  case "$path$(get tool_input.path)$(get tool_input.pattern)" in *me.json*|*web-profile*) deny "Ben 的姓名手機和瀏覽器資料阿照不能讀；填表用 web 的 @name、@phone。";; esac
+  exit 0
+fi
 all="$cmd $path"
 case "$all" in
   *sudo\ *|*"sudo\""*) deny "不能用 sudo（需要管理員密碼的事請 Ben 自己來）。";;
@@ -16,7 +22,11 @@ if printf '%s' "$cmd" | /usr/bin/grep -Eq '(^|[;&|[:space:]])(rm|rmdir|unlink|sr
 fi
 printf '%s' "$cmd" | /usr/bin/grep -Eq 'diskutil[[:space:]]+(erase|partition|zero|secureErase|apfs[[:space:]]+delete)|csrutil|spctl[[:space:]]+--master|security[[:space:]]+(delete|dump|find-generic-password|find-internet-password)|launchctl[[:space:]]+(bootout|remove)[[:space:]]+system|mkfs|(^|[;&|[:space:]])dd[[:space:]]+if=|curl[^|]*\|[[:space:]]*(ba|z)?sh|chmod[[:space:]]+-R[[:space:]]+777[[:space:]]+/|>[[:space:]]*/dev/(disk|rdisk)|pmset|systemsetup|fdesetup|tmutil[[:space:]]+delete|killall[[:space:]]+(-9[[:space:]]+)?(loginwindow|WindowServer)|shutdown|halt|reboot' && deny "這個指令太危險，不能做。"
 case "$all" in
-  *approve.json*|*web-tabs.json*|*web-guard.log*|*bin/guard*|*.claude/settings*) deny "這是安全檢查和授權的檔案，阿照不能改。";;
+  *web-guard.log*|*bin/guard*|*.claude/settings*|*bin/webd.mjs*|*bin/web.mjs*|*bin/rt-setup*) deny "這是安全檢查的檔案，阿照不能改。";;
+esac
+# 看不見的瀏覽器只能用 web 指令（每個動作都經過安全規則），不能繞過它直接控制瀏覽器；Ben 的姓名手機（me.json）阿照讀不到
+case "$all" in
+  *me.json*|*web-profile*|*web.sock*|*rt/node*|*playwright*|*remote-debugging*|*--headless*|*chrome-remote*|*puppeteer*|*selenium*) deny "這個不能直接碰：上網操作請用 web 指令；Ben 的姓名手機由 web 填（@name、@phone）。";;
 esac
 case "$path" in
   /System/*|/Library/*|/usr/*|/bin/*|/sbin/*|/etc/*|/private/etc/*|*/.ssh/*|*/Keychains/*) deny "這個位置是系統的，不能改。";;

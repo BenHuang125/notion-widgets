@@ -1,6 +1,6 @@
 {
- "v": 37,
- "notes": "v37：正式金鑰（可拿照片評論）、每天用量上限，保證在免費額度內",
+ "v": 38,
+ "notes": "v38：阿照改用看不見的瀏覽器在背後做事（不開任何視窗）、訂位直接送出（只填姓名手機）、學會的網站下次直接重播、照片快取修好",
  "files": [
   "index.jsx",
   "lib/agent.js",
@@ -15,8 +15,10 @@
   "lib/brain/CLAUDE.md",
   "lib/brain/bin/desk",
   "lib/brain/bin/guard",
-  "lib/brain/bin/guard-web",
-  "lib/brain/bin/guard-web.js",
+  "lib/brain/bin/rt-setup",
+  "lib/brain/bin/web",
+  "lib/brain/bin/web.mjs",
+  "lib/brain/bin/webd.mjs",
   "lib/brain/memory.md",
   "lib/brain/my-changes.md",
   "lib/float.jxa.js",

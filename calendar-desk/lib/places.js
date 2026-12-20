@@ -53,8 +53,8 @@ export async function search(q,{ll,page=''}={}){const named=!!placeWords(q);cons
 // 一間店（點地圖上 Google 自己標的店時用）
 export async function place(id){const j=await call(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}?languageCode=zh-TW&regionCode=TW`,{mask:BASE.join(','),kind:'place'});return card(j)}
 // 點開一間店才拿：照片、評論、評論摘要（一天內同一間不重拿）。試用金鑰拿不到照片和評論，會回空的。
-export async function details(id){const k='pd:'+id,c=LS.get(k);if(c&&Date.now()-c.at<864e5)return c;
+export async function details(id){const k='pd2:'+id,c=LS.get(k);if(c&&Date.now()-c.at<864e5&&(c.photos.length||c.reviews.length))return c;
  const j=await call(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}?languageCode=zh-TW&regionCode=TW`,{mask:'photos,reviews,reviewSummary,editorialSummary',kind:'place'});
  const rv=(j.reviews||[]).slice(0,5).map(r=>({who:r.authorAttribution?.displayName||'',stars:+r.rating||0,when:r.relativePublishTimeDescription||'',text:r.text?.text||r.originalText?.text||''})).filter(r=>r.text||r.stars);
  const photos=[];for(const p of(j.photos||[]).slice(0,4)){try{const m=await call(`https://places.googleapis.com/v1/${p.name}/media?maxWidthPx=900&skipHttpRedirect=true`,{kind:'photo'});if(/^https:\/\//.test(m.photoUri||''))photos.push({u:m.photoUri,by:p.authorAttributions?.[0]?.displayName||''})}catch{break}}
- const d={at:Date.now(),photos,reviews:rv,summary:j.reviewSummary?.text?.text||'',about:j.editorialSummary?.text||''};LS.put(k,d);return d}
+ const d={at:Date.now(),photos,reviews:rv,summary:j.reviewSummary?.text?.text||'',about:j.editorialSummary?.text||''};if(photos.length||rv.length)LS.put(k,d);return d}
