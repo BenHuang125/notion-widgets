@@ -381,6 +381,27 @@ body.vmap #addb{display:none}
 #map .mzh input::placeholder{color:rgba(232,222,255,.55)}
 #map .mzh form button{background:linear-gradient(135deg,#ffd58a,#ff9fcf)}#map .mzh form svg{stroke:#2a0e44}
 .mzw{display:flex!important;flex-wrap:wrap;gap:7px;width:100%;grid-column:auto!important;margin:0!important}.mzw input,.mzw select{flex:1 1 110px}.mzw button.k{width:auto!important;padding:0 14px;font-weight:700;color:#2a0e44!important;border-radius:11px!important}
+
+/* 第 33 版：店家照片、細節卡、確認卡（都在書桌上） */
+#map .row .gph{flex:none;width:54px;height:54px;border-radius:12px;background:#3a2868 center/cover no-repeat;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+#map .gpc{padding:0;overflow:auto;scrollbar-width:none}
+.gphs{position:relative;display:grid;grid-template-columns:2fr 1fr;grid-template-rows:60px 60px;gap:4px;height:124px;flex:none}
+.gphs i{background:#3a2868 center/cover no-repeat}.gphs i:first-child{grid-row:span 2;border-radius:20px 0 0 0}.gphs i:nth-child(2){border-radius:0 20px 0 0}.gphs i:only-of-type{grid-column:span 2;border-radius:20px 20px 0 0}
+.gphs i.none{display:grid;place-items:center;grid-column:span 2;grid-row:span 2;border-radius:20px 20px 0 0;background:linear-gradient(135deg,#5b4497,#3a2868)}
+.gphs .chip{position:absolute;left:10px;top:10px;background:rgba(20,10,40,.6)!important}
+.gin{padding:12px 16px 16px}
+#map .acts.g4{grid-template-columns:repeat(4,1fr);margin:10px 0}#map .acts.g4 button{padding:9px 0;font-weight:700}
+.gri{display:flex;gap:9px;font-size:13px;color:rgba(244,238,255,.88);padding:4px 0;line-height:1.45}.gri b{flex:none;width:34px;color:#ffb8dc}
+.gwarn{margin:6px 0;padding:8px 10px;border-radius:11px;background:rgba(255,213,138,.12);box-shadow:inset 0 0 0 1px rgba(255,213,138,.35);font-size:12.5px;color:#ffe3ad}
+.gsum{margin-top:8px;padding:10px 12px;border-radius:13px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font-size:12.5px;line-height:1.55;display:grid;gap:3px}.gsum b{font-size:11px;letter-spacing:.15em;color:rgba(232,222,255,.7)}
+.gtags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.gtags i{font-style:normal;font-size:11.5px;padding:3px 8px;border-radius:8px;background:rgba(255,255,255,.08);color:#fff}
+.gload{margin-top:10px;font-size:12.5px;color:rgba(232,222,255,.8);display:flex;gap:8px;align-items:center;flex-wrap:wrap}.gload>i{width:12px;height:12px;border-radius:50%;border:2px solid #ff9fcf;border-top-color:transparent;animation:sp 1s linear infinite}
+.mzp{width:100%;display:grid;gap:4px;margin-bottom:4px;font-size:12.5px}.mzp .pd{color:#bff5d4}.mzp .pc{color:#fff;font-weight:700}
+.mcf{position:absolute;left:18px;top:18px;width:min(370px,90%);padding:18px;border-radius:20px;background:linear-gradient(160deg,rgba(60,34,110,.97),rgba(84,44,120,.96));box-shadow:inset 0 0 0 1.3px rgba(255,220,240,.5),0 20px 50px #1a0a3acc;z-index:6;color:#fff}
+.mcf h5{font-size:16px;font-weight:700;margin:0 0 10px}.mcf .ok{font-size:30px;text-align:center;color:#bff5d4}
+.mcf .kv{display:grid;grid-template-columns:70px 1fr;gap:7px 10px;font-size:13.5px}.mcf .kv span{color:rgba(232,222,255,.7)}
+.mcf .cfn{margin-top:10px;font-size:12.5px;line-height:1.5;padding:8px 10px;border-radius:10px;background:rgba(255,213,138,.12);color:#ffe3ad}
+.mcf .ops{display:flex;gap:7px;margin-top:14px}.mcf .ops button{flex:1;font-size:13px;font-weight:700;padding:9px 0;border-radius:11px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);color:#fff}.mcf .ops button.k{background:linear-gradient(135deg,#ffd58a,#ff9fcf);color:#2a0e44;box-shadow:none}
 </style><style>/* 阿照視窗（永遠在最前面）：整個視窗就是阿照的面板，其他都不顯示 */html.panel,html.panel body{background:transparent!important;overflow:hidden}html.panel #wrap,html.panel #dz{display:none!important}html.panel #pn{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;transition:none!important;z-index:50}</style><style id="panel-skin">/* 阿照視窗：不透明（不透出後面視窗），配合紫粉色桌布的「流光玻璃」；動態只用 transform/opacity，交給顯示卡 */
 html:is(.panel,.ub) #pn{color:#fff;--t:#fff;--m:#e9e2ff;--x:#d6ccf3;--a:#fff;isolation:isolate;background:linear-gradient(155deg,#6c63c4 0%,#7f6ac2 34%,#9b74bd 62%,#c588b6 100%)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:inset 0 1px 0 #ffffff80,inset 0 0 0 1px #ffffff38,inset 0 -18px 40px -20px #3a2a7a66!important;border-radius:26px}
 html:is(.panel,.ub) #pn::after{background:linear-gradient(150deg,#fffffff2,#ffffff40 30%,#ffffff1a 62%,#ffd2e8cc)!important}

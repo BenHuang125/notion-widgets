@@ -2,10 +2,13 @@
 // 規則：付款、銀行、密碼、帳號設定的網頁一律打不開；網頁上只能跑兩段固定的小程式（拿位置、讀店家清單）；
 // 打字填表只有在 Ben 按了「幫我填訂位」後的 10 分鐘內可以，而且不能輸入卡號；上傳檔案一律不行。
 // 在 Mac 上用 osascript 跑（JXA）；在測試裡用 node 載入 decide()。
-const GEO=`await new Promise(ok=>{const t=setTimeout(()=>ok({err:'timeout'}),9000);navigator.geolocation.getCurrentPosition(p=>{clearTimeout(t);ok({lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy)})},e=>{clearTimeout(t);ok({err:e.code})},{enableHighAccuracy:true,timeout:8000,maximumAge:300000})})`;
-const LIST=`[...document.querySelectorAll('div[role=feed] > div')].map(d=>{const a=d.querySelector('a[href*="/maps/place/"]');if(!a)return null;return{n:a.getAttribute('aria-label'),h:a.href.split('?')[0],L:d.innerText.split('\\n').map(s=>s.trim()).filter(Boolean).slice(0,14)}}).filter(Boolean).slice(0,20)`;
+// ↓ 這幾段由發版時從 gplaces.js 複製進來，要一字不差
+const GEO="await new Promise(ok=>{const t=setTimeout(()=>ok({err:'timeout'}),9000);navigator.geolocation.getCurrentPosition(p=>{clearTimeout(t);ok({lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy)})},e=>{clearTimeout(t);ok({err:e.code})},{enableHighAccuracy:true,timeout:8000,maximumAge:300000})})";
+const LIST="[...document.querySelectorAll('div[role=feed] > div')].map(d=>{const a=d.querySelector('a[href*=\"/maps/place/\"]');if(!a)return null;const im=d.querySelector('img[src*=\"googleusercontent\"]');return{n:a.getAttribute('aria-label'),h:a.href.split('?')[0],im:im?im.src.split('?')[0]:'',L:d.innerText.split('\\n').map(s=>s.trim()).filter(Boolean).slice(0,14)}}).filter(Boolean).slice(0,20)";
+const SCROLL="(()=>{const f=document.querySelector('div[role=feed]');if(!f)return 0;f.scrollTop=f.scrollHeight;return f.children.length})()";
+const PHOTOS="[...document.querySelectorAll('img[src*=\"googleusercontent.com\"]')].filter(i=>i.width>=180).map(i=>i.src.split('?')[0].replace(/=w[0-9]+-h[0-9]+.*$/,'=w800-h520-k-no')).slice(0,6)";
 const SQ=s=>String(s||'').replace(/\s+/g,'').replace(/;+$/,'');
-const OK_JS=[GEO,LIST].map(SQ);
+const OK_JS=[GEO,LIST,SCROLL,PHOTOS].map(SQ);
 // 打不開的網址：瀏覽器內部頁、帳號與密碼、付款、銀行、錢包、證券
 const BLOCK_HOST=/(^|\.)(accounts\.google\.com|myaccount\.google\.com|passwords\.google\.com|pay\.google\.com|payments\.google\.com|wallet\.google\.com|paypal\.com|pay\.line\.me|line-pay|jkopay\.com|jkos\.com|appleid\.apple\.com|icloud\.com|stripe\.com|adyen\.com|tappay|ecpay\.com\.tw|newebpay\.com|payuni\.com\.tw|binance\.com|coinbase\.com|claude\.ai|anthropic\.com)$/i;
 const BLOCK_WORD=/(bank|cathaybk|fubon|hncb|chb\.com|ipost|post\.gov\.tw|richart|dawho|scsb|cathaysec|yuanta|capital\.com\.tw|銀行|證券|securities|wallet|checkout|payment|billing|credit-?card|信用卡|付款|結帳|儲值)/i;
@@ -28,14 +31,14 @@ function one(name,i,ctx){const t=String(name||'').replace(/^mcp__claude-in-chrom
   case'form_input':{if(!live)return'只有 Ben 按了「幫我填訂位」之後的 10 分鐘內，才能在網頁上填資料。';if(CARD.test(String(i.value??'')))return'不能輸入卡號或很長的數字。';return''}
   case'computer':{const a=String(i.action||'');
    if(a=='type'){if(!live)return'只有 Ben 按了「幫我填訂位」之後的 10 分鐘內，才能在網頁上打字。';if(CARD.test(String(i.text||'')))return'不能輸入卡號或很長的數字。';return''}
-   if(a=='key'){const k=String(i.text||'');if(NAV_KEYS.test(k)&&!/[a-z]\+|cmd|ctrl|meta/i.test(k))return'';if(!live)return'只有 Ben 按了「幫我填訂位」之後的 10 分鐘內，才能在網頁上按鍵盤。';if(/enter|return/i.test(k))return'送出要讓 Ben 自己按，不能幫他按 Enter。';return''}
+   if(a=='key'){const k=String(i.text||'');if(NAV_KEYS.test(k)&&!/[a-z]\+|cmd|ctrl|meta/i.test(k))return'';if(!live)return'只有 Ben 按了「幫我填訂位」之後的 10 分鐘內，才能在網頁上按鍵盤。';if(/enter|return/i.test(k))return ctx.approve&&ctx.approve.submit?'':'送出要等 Ben 在書桌按「確認送出」。';return''}
    return''}
   default:return''}}
 function decide(input,ctx){const n=String(input&&input.tool_name||''),i=(input&&input.tool_input)||{};
  if(!/^mcp__claude-in-chrome__/.test(n))return{ok:true,ctx};
  if(/browser_batch$/.test(n)){for(const a of i.actions||[]){const why=one(a&&a.name,a&&a.input,ctx);if(why)return{ok:false,why,ctx}}return{ok:true,ctx}}
  const why=one(n,i,ctx);return why?{ok:false,why,ctx}:{ok:true,ctx}}
-if(typeof module!='undefined')module.exports={decide,badUrl,GEO,LIST};
+if(typeof module!='undefined')module.exports={decide,badUrl,GEO,LIST,SCROLL,PHOTOS};
 // ---------- 在 Mac 上：讀進來的動作 → 決定放行或擋下（把結果印成 Claude Code 看得懂的格式） ----------
 function run(){ObjC.import('Foundation');
  const read=p=>{const s=$.NSString.stringWithContentsOfFileEncodingError(p,$.NSUTF8StringEncoding,null);return s.isNil()?'':ObjC.unwrap(s)};

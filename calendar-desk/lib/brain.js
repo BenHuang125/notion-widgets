@@ -45,19 +45,26 @@ export async function ask(prompt,{kit='web',rule='',model='',turns=30,idle=18000
 // ---------- 用 Ben 自己的 Chrome 做事（地圖找店、拿位置、填訂位） ----------
 // 只給瀏覽器工具；每個動作先經過阿照資料夾裡的 bin/guard-web（付款、密碼、帳號設定打不開；網頁上只能跑固定的小程式；打字要 Ben 先按同意）。
 // Chrome 沒開也沒關係：先在背景把 Chrome 叫起來（不搶畫面），等擴充功能連上再開始。
-export async function web(prompt,{cwd,model='sonnet',turns=25,idle=150000,max=240000,onStep,onInit,signal}={}){
- await find();try{await proc('/usr/bin/open',['-g','-a','Google Chrome'],{idle:15000})}catch{}
+// Chrome 一直藏在背後：Ben 沒在用 Chrome 的話，阿照工作時每 2 秒把 Chrome 藏起來，畫面上只看得到書桌
+const osa=s=>proc('/usr/bin/osascript',['-e',s],{idle:8000}).then(r=>String(r.out).trim()).catch(()=>'');
+const frontApp=()=>osa('tell application "System Events" to get name of first application process whose frontmost is true');
+const hideChrome=()=>osa('tell application "System Events" to if exists application process "Google Chrome" then set visible of application process "Google Chrome" to false');
+export async function web(prompt,{cwd,model='sonnet',turns=25,idle=150000,max=240000,read='',onStep,onInit,onText,signal}={}){
+ await find();const before=await frontApp(),keep=/Google Chrome/.test(before);
+ try{await proc('/usr/bin/open',['-g','-j','-a','Google Chrome'],{idle:15000})}catch{}
+ let tick=null;if(!keep){hideChrome();tick=setInterval(hideChrome,2000)}
  let last=null,text='',used=0;
- const args=['-p','--output-format','stream-json','--verbose','--tools','','--chrome','--allowedTools','mcp__claude-in-chrome','--strict-mcp-config','--mcp-config','{"mcpServers":{}}','--setting-sources','project','--settings',HOOKS(cwd),'--disable-slash-commands','--no-session-persistence','--permission-mode','dontAsk','--max-turns',String(turns),'--model',model];
- const r=await claude(args,{input:prompt,cwd,idle,max,signal,onLine:m=>{
+ const args=['-p','--output-format','stream-json','--verbose','--tools',read?'Read':'','--chrome','--allowedTools',read?`mcp__claude-in-chrome,Read(/${read})`:'mcp__claude-in-chrome','--strict-mcp-config','--mcp-config','{"mcpServers":{}}','--setting-sources','project','--settings',HOOKS(cwd),'--disable-slash-commands','--no-session-persistence','--permission-mode','dontAsk','--max-turns',String(turns),'--model',model];
+ let r;try{r=await claude(args,{input:prompt,cwd,idle,max,signal,onLine:m=>{
   if(m.type=='system'&&m.subtype=='init')onInit?.({tools:(m.tools||[]).filter(x=>/chrome/i.test(x)),mcp:m.mcp_servers||[],version:m.claude_code_version,perm:m.permissionMode});
-  if(m.type=='assistant')for(const b of m.message?.content||[]){if(b.type=='tool_use')used++;if(b.type=='tool_use')onStep?.(b.name.replace('mcp__claude-in-chrome__',''),b.input||{});if(b.type=='text')text=b.text}
-  if(m.type=='result')last=m}});
+  if(m.type=='assistant')for(const b of m.message?.content||[]){if(b.type=='tool_use'){used++;onStep?.(b.name.replace('mcp__claude-in-chrome__',''),b.input||{})}if(b.type=='text'){text=b.text;onText?.(b.text)}}
+  if(m.type=='result')last=m}})}finally{if(tick){clearInterval(tick);setTimeout(hideChrome,1500)}}
  if(!last)throw E(/log ?in|auth/i.test(r.out+r.err)?'login':'failed',(r.err||r.out).trim().slice(0,200));
  if(last.is_error||last.subtype!='success'){const s=String(last.result||last.subtype||'');throw E(/not logged in|login|authenticat/i.test(s)?'login':/limit/i.test(s)?'limit':last.subtype=='error_max_turns'?'too_long':/not connected|no browsers|extension/i.test(s)?'chrome':'failed',s.slice(0,200))}
  const out=String(last.result||text).trim();if(/browser extension is not connected|no browsers are connected/i.test(out))throw E('chrome',out.slice(0,200));
  // 沒有真的用到瀏覽器（例如瀏覽器工具沒載入），回來的字不能信
  if(!used)throw E('chrome','瀏覽器工具沒有載入：'+out.slice(0,120));return out}
+export const showChrome=()=>proc('/usr/bin/open',['-a','Google Chrome'],{idle:15000}).catch(()=>{});
 export const say=e=>({missing:'這台 Mac 找不到 Claude Code，所以我還不能上網查。',login:'Claude Code 還沒登入，登入一次我就能上網查了。',limit:'Claude 用量到上限了，晚點再試。',stuck:'等太久沒有回應，我先停下來了。',too_long:'這件事太大，我做到一半停了。分小一點再叫我。',cancelled:'好，不查了。',chrome:'Chrome 沒有連上：要用你的 Chrome，Chrome 裡的 Claude 擴充功能要登入同一個 Claude 帳號。'})[e?.code]||'沒有成功：'+String(e?.message||e).slice(0,120);
 
 // ---------- 阿照的大腦（桌面層版）：真的會動手的助理 ----------
