@@ -45,5 +45,6 @@ function run(){ObjC.import('Foundation');
  const r=decide(input,{approve,tabs,now:Date.now()});
  try{$(JSON.stringify(r.ctx.tabs)).writeToFileAtomicallyEncodingError(D+'web-tabs.json',true,$.NSUTF8StringEncoding,null)}catch(e){}
  if(r.ok)return'';
- try{$.NSString.alloc.initWithUTF8String(new Date().toISOString()+' 擋下 '+String(input.tool_name||'').replace('mcp__claude-in-chrome__','')+'：'+r.why+'\n');const f=$.NSFileHandle.fileHandleForWritingAtPath(D+'web-guard.log');if(!f.isNil()){f.seekToEndOfFile;f.writeData($(new Date().toISOString()+' 擋下 '+String(input.tool_name||'').replace('mcp__claude-in-chrome__','')+'：'+r.why+'\n').dataUsingEncoding($.NSUTF8StringEncoding));f.closeFile}}catch(e){}
+ try{const line=new Date().toISOString()+' 擋下 '+String(input.tool_name||'').replace('mcp__claude-in-chrome__','')+'：'+r.why+'\n',P=D+'web-guard.log',fm=$.NSFileManager.defaultManager;
+  if(!fm.fileExistsAtPath(P))$(line).writeToFileAtomicallyEncodingError(P,true,$.NSUTF8StringEncoding,null);else{const f=$.NSFileHandle.fileHandleForWritingAtPath(P);f.seekToEndOfFile;f.writeData($(line).dataUsingEncoding($.NSUTF8StringEncoding));f.closeFile}}catch(e){}
  return JSON.stringify({hookSpecificOutput:{hookEventName:'PreToolUse',permissionDecision:'deny',permissionDecisionReason:r.why}})}

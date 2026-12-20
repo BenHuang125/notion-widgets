@@ -1,6 +1,6 @@
 {
- "v": 31,
- "notes": "Claude Code 太舊時自動更新（舊版連不上 Chrome）；自我測試多記錄 Chrome 連線狀態",
+ "v": 32,
+ "notes": "Chrome 實測修正：安全檢查的紀錄檔、拿不到位置時照實回報",
  "files": [
   "index.jsx",
   "lib/agent.js",

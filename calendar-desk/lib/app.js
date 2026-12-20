@@ -475,6 +475,7 @@ async function webTest(force){if(!window.UB||PANEL||!full)return;if(!force&&LS.g
  catch(e){R.ok=false;R.error=String(e.code||'')+' '+String(e.message).slice(0,300);R.secs=Math.round((Date.now()-t0)/1e3)}
  try{R.guardLog=(await desk.fs.readFile(CD+'/web-guard.log','utf8')).trim().split('\n').slice(-5)}catch{R.guardLog=[]}
  try{R.webLog=(await desk.fs.readFile(CD+'/web.log','utf8')).trim().split('\n').slice(-6)}catch{}
+ try{R.webTabs=String(await desk.fs.readFile(CD+'/web-tabs.json','utf8')).slice(0,300)}catch{R.webTabs='沒有這個檔（安全檢查沒有跑）'}
  put()}
 let stT=0;function writeState(){if(!window.UB||PANEL||!full)return;clearTimeout(stT);stT=setTimeout(async()=>{try{const s={name:nm(),version:VERSION,at:new Date().toISOString(),today,view:vw,
  upcoming:all().filter(x=>!x.date||last(x)>=add(today,-7)).sort((a,b)=>(a.date||'9')<(b.date||'9')?-1:1).slice(0,80).map(x=>({title:x.title,date:x.date||undefined,end:x.endDate||undefined,time:x.time||undefined,until:x.end||undefined,todo:x.kind=='todo'||undefined,done:x.done||undefined})),
@@ -569,7 +570,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=31,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=32,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 // 阿照視窗裡按「更新版本」：請桌面那邊去查、去裝（只有桌面那邊能換檔案、重新整理），等它回答

@@ -38,7 +38,7 @@ ${ll?`2. （不用拿位置）\n3. 用 navigate 打開：${searchUrl(q,ll)}`:`2.
 3. 如果 GEO 有 lat 和 lng：用 navigate 打開 ${PLACE}/search/${encodeURIComponent(q)}/@{lat},{lng},15z?hl=zh-TW （把 {lat}、{lng} 換成 GEO 的數字）；GEO 是 err 的話就打開 ${searchUrl(q)}`}
 4. 用 computer 的 wait 等 3 秒。
 5. 用 javascript_tool 一字不改地執行下面這段（照抄）：${fence(LIST)}   結果叫它 ITEMS。如果 ITEMS 是空的，再等 3 秒重跑一次這段。
-6. 最後只回一行 JSON，不要任何其他字：{"geo":GEO（沒有就寫 null）,"items":ITEMS}。ITEMS 原樣貼上，不要刪改、不要翻譯。`}
+6. 最後只回一行 JSON，不要任何其他字：{"geo":GEO,"items":ITEMS}。GEO 原樣貼上（就算是 {"err":1} 也照貼；第 2 步沒做才寫 null）；ITEMS 原樣貼上，不要刪改、不要翻譯。`}
 // 只拿位置
 export function geoTask(){return`你現在只能用瀏覽器工具，照步驟做，不要做別的事：
 1. 用 tabs_context_mcp（createIfEmpty: true）拿一個分頁。
