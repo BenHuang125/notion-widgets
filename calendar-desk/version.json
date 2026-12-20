@@ -1,6 +1,6 @@
 {
- "v": 29,
- "notes": "重新安裝正式版，蓋掉剛剛被改壞的版面（右邊多出來的空白「桌面」框）；阿照之後遇到畫面壞掉只能按「重新安裝正式版」，不准自己改版面程式",
+ "v": 30,
+ "notes": "地圖改成用你的 Chrome 查 Google 地圖（星等、評論數、價位、有沒有開、能不能訂位），阿照秘書一步步帶你訂位、加行程、出門提醒、傳 LINE；拿掉假的內湖位置；Chrome 的動作都有安全檢查",
  "files": [
   "index.jsx",
   "lib/agent.js",
@@ -15,10 +15,13 @@
   "lib/brain/CLAUDE.md",
   "lib/brain/bin/desk",
   "lib/brain/bin/guard",
+  "lib/brain/bin/guard-web",
+  "lib/brain/bin/guard-web.js",
   "lib/brain/memory.md",
   "lib/brain/my-changes.md",
   "lib/float.jxa.js",
   "lib/forms.js",
+  "lib/gplaces.js",
   "lib/img/lens.webp",
   "lib/index.html",
   "lib/mac.js",

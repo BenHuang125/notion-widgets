@@ -44,7 +44,9 @@ const LS={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return nu
 const PANEL=!!window.UBPANEL;
 // 只記哪一步成功或失敗，不記檔名以外的內容
 const diag=(k,d)=>{const s=JSON.stringify(d).replace(/\d{4,}/g,'#');if(!db||LS.get('dg'+k)==s)return;LS.put('dg'+k,s);q('dg'+k,()=>db.doc('diag/'+k).set({at:Date.now(),...d}))};
-window.deskDiag=(k,d)=>diag(k,d);window.deskAsk=(q,o={})=>{if(!window.UB||PANEL)return Promise.reject(new Error('不在桌面'));return brain.ask(q,{rule:WEB(),...o})};window.deskUpcoming=()=>{const a=today,b=iso(new Date(Date.now()+7*864e5));return all().filter(e=>e.date&&e.date>=a&&e.date<=b&&e.title).map(e=>({title:e.title,when:`${md(e.date)} ${e.time||''}`.trim()}))};window.deskLog=(f,line)=>{if(!window.UB||PANEL)return;const P='~/Library/Application Support/CalendarDesk/'+f;desk.fs.appendFile(P,line+'\n','utf8').catch(()=>{})};
+window.deskDiag=(k,d)=>diag(k,d);window.deskSay=e=>brain.say(e);window.deskWrite=(f,text)=>{if(!window.UB||PANEL)return Promise.resolve();return desk.fs.writeFile('~/Library/Application Support/CalendarDesk/'+f,text,'utf8').catch(()=>{})};
+window.deskWeb=(q,o={})=>{if(!window.UB||PANEL)return Promise.reject(Object.assign(new Error('只能在桌面上用'),{code:'desk'}));const t0=Date.now();window.deskLog?.('web.log',`${new Date().toLocaleString('zh-TW',{hour12:false})} 開始：${o.what||''}`);return brain.web(q,{cwd:wsAbs,...o}).then(r=>{window.deskLog?.('web.log',`  好了（${Math.round((Date.now()-t0)/1e3)} 秒）`);return r},e=>{window.deskLog?.('web.log',`  沒成功（${e.code||''}）：${String(e.message).slice(0,160)}`);throw e})};
+window.deskAddEvent=x=>{const r={kind:'event',title:String(x.title||'').slice(0,80),where:String(x.where||'').slice(0,80),date:x.date,time:x.time||'',end:'',endDate:'',color:0,remind:x.time?set.remind:0};if(!r.title||!/^\d{4}-\d\d-\d\d$/.test(r.date||''))return'';const id=create(r);cur=r.date.slice(0,7);goals();cal();if(vw=='today')dash();writeState();return id};window.deskAsk=(q,o={})=>{if(!window.UB||PANEL)return Promise.reject(new Error('不在桌面'));return brain.ask(q,{rule:WEB(),...o})};window.deskUpcoming=()=>{const a=today,b=iso(new Date(Date.now()+7*864e5));return all().filter(e=>e.date&&e.date>=a&&e.date<=b&&e.title).map(e=>({title:e.title,when:`${md(e.date)} ${e.time||''}`.trim()}))};window.deskLog=(f,line)=>{if(!window.UB||PANEL)return;const P='~/Library/Application Support/CalendarDesk/'+f;desk.fs.appendFile(P,line+'\n','utf8').catch(()=>{})};
 let pb=false;async function paint(){if(window.UB||!full||pb||!real)return;pb=true;const did=LS.get('painted')||{};for(const n of real){const o=look(n),s='5'+has(n)+(o.img||'').length+JSON.stringify({...o,img:(o.img||'').slice(-40)});if(did[n]==s)continue;try{await mac.folderIcon(n,await png(o,has(n)));did[n]=s;LS.put('painted',did)}catch(e){console.error(e);$('am').textContent=mac.why(e);diag('paint',{n,error:String(e?.message||e).slice(0,200)});break}}pb=false;if(real.every(n=>did[n]?.startsWith('5')))diag('paint',{ok:real.length})}
 function design(){const o=look(pick),L=[...new Set([...names(),...Object.keys(fo)])];if(!L.includes(pick))L.unshift(pick);$('fb').innerHTML=folder(o,true,pick);
  $('fo').innerHTML=`<div class="r"><span>哪一個</span>${L.map(n=>`<button class="btn" data-p="${E(n)}" aria-pressed="${n==pick}">${E(n)}</button>`).join('')}</div><div class="r"><span>符號</span>${Object.entries(SYM).map(([k,n])=>`<button class="sy" data-k="s" data-v="${k}" aria-label="${n}" title="${n}" aria-pressed="${!o.img&&o.s==k}" style="--gz:.24">${folder({s:k,h:o.h},true,'')}</button>`).join('')}</div><div class="r"><span>顏色</span>${Object.entries(TINT).map(([h,n])=>`<button class="dot" style="background:linear-gradient(135deg,${Art.PAL[h].join(',')})" data-k="h" data-v="${h}" aria-label="${n}" title="${n}" aria-pressed="${!o.img&&Art.tint(o)==h}"></button>`).join('')}</div><div class="r"><span>圖片</span><label class="btn">用我自己的圖<input type="file" accept="image/*" id="fi" hidden></label></div>`;
@@ -88,10 +90,10 @@ function view(v){if(v=='cal')v=calv;if(v=='map'&&!$('qa').hidden){$('qa').hidden
 // ---------- 今天（儀表板）：每一格都從同一份行程／待辦／目標資料畫出來；任何地方改了，下一次重畫每一格都跟著變 ----------
 const hm2=d=>p2(d.getHours())+':'+p2(d.getMinutes()),mins=t=>{const[a,b]=(t||'0:0').split(':');return +a*60+ +b};
 const nextEv=()=>{const n=Date.now();return all().filter(x=>!x.done&&x.kind!='todo'&&x.date&&x.time&&x.date>=today).map(x=>({x,at:new Date(`${x.date}T${x.time}:00`).getTime()})).filter(o=>o.at>n-5*6e4&&o.at-n<7*864e5).sort((a,b)=>a.at-b.at)[0]?.x};
-if(!LS.get('home'))LS.put('home',{ll:[121.5869,25.0796],acc:500,name:'內湖'});let WX=LS.get('wx3'),wxBusy=0;
+let WX=LS.get('wx3'),wxBusy=0;
 const wxKind=c=>c==null?'cloud':c<=1?'sun':c<=3||c==45||c==48?'cloud':c>=95?'storm':c>=71&&c<=77||c==85||c==86?'snow':'rain';
 const wxIcon=k=>`<svg viewBox="0 0 78 64" aria-hidden="true"><defs><linearGradient id="wc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d9ccff"/></linearGradient><radialGradient id="ws"><stop offset="0" stop-color="#ffe6a8"/><stop offset="1" stop-color="#ffb46a"/></radialGradient></defs>${k=='sun'?'<circle cx="39" cy="30" r="17" fill="url(#ws)"/><g stroke="#ffd58a" stroke-width="3" stroke-linecap="round"><path d="M39 4v5M39 51v5M13 30h5M60 30h5M21 12l3 3M54 45l3 3M21 48l3-3M54 15l3-3"/></g>':`<circle cx="50" cy="16" r="13" fill="url(#ws)" opacity="${k=='cloud'?1:.6}"/><path d="M18 42a12 12 0 012-23.8A16 16 0 0150 24a10 10 0 012 19.8z" fill="url(#wc)"/>${k=='rain'||k=='storm'?'<g stroke="#9fc0ff" stroke-width="2.5" stroke-linecap="round"><line class="drop" x1="24" y1="48" x2="22" y2="54"/><line class="drop" style="animation-delay:.4s" x1="36" y1="48" x2="34" y2="54"/><line class="drop" style="animation-delay:.8s" x1="48" y1="48" x2="46" y2="54"/></g>':k=='snow'?'<g fill="#fff"><circle class="drop" cx="24" cy="50" r="2.5"/><circle class="drop" style="animation-delay:.5s" cx="40" cy="50" r="2.5"/></g>':''}`}</svg>`;
-async function getWx(force){if(wxBusy||!full)return;if(!force&&WX&&Date.now()-WX.at<30*6e4)return;wxBusy=1;try{let L=MapWin.loc;if(!L.ll)await MapWin.locate().catch(()=>{});L=MapWin.loc;if(!L.ll)return;const[lo,la]=L.ll;
+async function getWx(force){if(wxBusy||!full)return;if(!force&&WX&&Date.now()-WX.at<30*6e4)return;wxBusy=1;try{let L=MapWin.loc;if(!L.ll||force)await MapWin.locate(force&&!L.ll).catch(()=>{});L=MapWin.loc;if(!L.ll){if(vw=='today')dash();return}const[lo,la]=L.ll;
   const j=await mac.getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(3)}&longitude=${lo.toFixed(3)}&current=temperature_2m,weather_code&hourly=precipitation_probability&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=2`,15000);
   WX={at:Date.now(),t:Math.round(j.current.temperature_2m),c:j.current.weather_code,hi:Math.round(j.daily.temperature_2m_max[0]),lo:Math.round(j.daily.temperature_2m_min[0]),h:j.hourly.time.map((t,k)=>[t,j.hourly.precipitation_probability[k]]),name:L.name||''};LS.put('wx3',WX);if(vw=='today')dash()}
  catch(e){console.error(e);diag('wx',{error:String(e.message||e).slice(0,120)})}finally{wxBusy=0}}
@@ -102,7 +104,7 @@ let dashMin='',sday=today,sKey='';
 function dash(){if(!$('dv')||$('dv').hidden)return;const now=new Date(),t=day(today),Y=now.getFullYear(),y0=new Date(Y,0,1),y1=new Date(Y+1,0,1),pct=Math.round((now-y0)/(y1-y0)*100),left=Math.ceil((y1-now)/864e5)-1;dashMin=hm2(now);
  $('dnow').innerHTML=`<div class="micro">Now · 現在</div><div class="t">${p2(now.getHours())}<span>:</span>${p2(now.getMinutes())}</div><div class="d">${t.getMonth()+1} 月 ${t.getDate()} 日 · 星期${W[t.getDay()]}</div><div class="ybar"><span>${Y}</span><i><u style="width:${pct}%"></u></i><span>剩 ${left} 天</span></div>`;
  const fresh=WX&&Date.now()-WX.at<6*36e5,rs=rainSpan();
- $('dwx').innerHTML=`<div class="micro">Weather · ${E(fresh&&WX.name||'內湖')}</div>`+(fresh?`<div class="row">${wxIcon(wxKind(WX.c))}<div><div class="deg">${WX.t}°</div><div class="hl">高 ${WX.hi}° · 低 ${WX.lo}°</div></div></div><div class="rain">${rs?`${rs[0]} 點後可能下雨　降雨 ${rs[2]}%`:'今天接下來不太會下雨'}</div>`:`<div class="row"><button type="button" class="go sm" data-wx="1">抓天氣</button></div>`);
+ $('dwx').innerHTML=`<div class="micro">Weather · ${E(fresh&&WX.name||'你的位置')}</div>`+(fresh?`<div class="row">${wxIcon(wxKind(WX.c))}<div><div class="deg">${WX.t}°</div><div class="hl">高 ${WX.hi}° · 低 ${WX.lo}°</div></div></div><div class="rain">${rs?`${rs[0]} 點後可能下雨　降雨 ${rs[2]}%`:'今天接下來不太會下雨'}</div>`:(MapWin.loc.err=='denied'?`<div class="row"><button type="button" class="go sm" data-fixloc="1">讓 Chrome 給位置</button></div>`:`<div class="row"><button type="button" class="go sm" data-wx="1">${wxBusy?'抓位置中…':'抓天氣'}</button></div>`));
  // 待辦：過期的先、再來今天、再來沒排日期
  const TD=todos().filter(x=>!x.done&&(!x.date||x.date<=today)).sort((a,b)=>(a.date||'9')<(b.date||'9')?-1:(a.date||'9')>(b.date||'9')?1:srt(a,b)),dn=todos().filter(x=>x.done&&x.date==today);
  const R=x=>`<label class="${x.done?'x':''}"><input type="checkbox" data-t="${E(x.id)}" ${x.done?'checked':''}><span>${E(x.title)}</span>${x.date&&x.date<today&&!x.done?`<em class="ov">過期 ${md(x.date)}</em>`:x.time?`<em>${x.time}</em>`:''}</label>`;
@@ -130,7 +132,7 @@ $('sp').onclick=()=>{sday=add(sday,-1);sched()};$('sn').onclick=()=>{sday=add(sd
 $('dv').onclick=e=>{const v=e.target.closest('[data-e]'),n=e.target.closest('[data-nav]'),go=e.target.closest('[data-go]'),sd=e.target.closest('[data-sd]'),sl=e.target.closest('[data-slot]'),ad=e.target.closest('[data-add]');
  if(n){e.stopPropagation();const id=n.dataset.nav;view('map');if((window.__trips||[]).some(o=>o.id==id&&o.place))MapWin.tripRoute(id);else{const x=ev.get(id);if(x?.where)MapWin.go(x.where).catch(()=>{})}}
  else if(sd){sday=sd.dataset.sd;sched()}else if(v)edit(v.dataset.e);else if(sl){edit('',sday);$('e4').value=sl.dataset.slot}else if(ad){edit('',today);ekind='todo';edraw()}
- else if(go)view(go.dataset.go);else if(e.target.closest('[data-wx]'))getWx(true);else if(e.target.closest('#dask'))openFloat('','chat')};
+ else if(go)view(go.dataset.go);else if(e.target.closest('[data-wx]'))getWx(true);else if(e.target.closest('[data-fixloc]'))MapWin.fixLoc();else if(e.target.closest('#dask'))openFloat('','chat')};
 $('dv').onchange=e=>{if(e.target.dataset.t)save(e.target.dataset.t,{done:e.target.checked})};
 addEventListener('loc',()=>getWx(true));
 // 行事曆：年（十二個月一次看）
@@ -448,15 +450,28 @@ async function openFloat(q='',pg=''){if(!window.UB||!full||PANEL)return open(pg|
 async function closeFloat(){try{await floatCmd('hide')}catch{}}
 // ---------- 阿照的大腦（桌面層）：真的會動手、有記憶、會派小幫手 ----------
 const CD='~/Library/Application Support/CalendarDesk',WS=CD+'/brain';let wsAbs='';
-const BRAIN_FILES=['CLAUDE.md','.claude/settings.json','.claude/agents/operator.md','.claude/agents/researcher.md','.claude/agents/vision.md','.claude/agents/developer.md','bin/desk','bin/guard'];
+const BRAIN_FILES=['CLAUDE.md','.claude/settings.json','.claude/agents/operator.md','.claude/agents/researcher.md','.claude/agents/vision.md','.claude/agents/developer.md','bin/desk','bin/guard','bin/guard-web','bin/guard-web.js'];
 // 把大腦的規則、小幫手、安全檢查放進阿照的工作資料夾；記憶本和 Ben 的改動清單不會被蓋掉
 async function setupBrain(){if(!window.UB||!full)return;try{if(set.name=='Ben'&&!LS.get('nameFix')){saveSet({name:''});LS.put('nameFix',1);location.reload();return}if(!LS.get('mc8')){try{const H0=await mac.homeDir(),f=H0+'/Library/Application Support/CalendarDesk/brain/my-changes.md';if(await desk.fs.exists(f)){await desk.fs.rename(f,f.replace('.md','-舊.md'))}}catch{}LS.put('mc8',1)}const H=await mac.homeDir();wsAbs=H+'/Library/Application Support/CalendarDesk/brain';brain.useBrain(desk,H);
  const k='b'+VERSION;if(LS.get('brainV')==k&&await desk.fs.exists(WS+'/bin/desk'))return;
  for(const d of['/.claude/agents','/bin','/uploads'])await desk.fs.mkdir(WS+d,{recursive:true});
  for(const f of BRAIN_FILES){let t=await(await fetch('brain/'+f,{cache:'no-store'})).text();if(f.endsWith('settings.json'))t=t.replace('__WS__',wsAbs);await desk.fs.writeFile(WS+'/'+f,t,'utf8')}
  for(const f of['memory.md','my-changes.md'])if(!await desk.fs.exists(WS+'/'+f))await desk.fs.writeFile(WS+'/'+f,await(await fetch('brain/'+f,{cache:'no-store'})).text(),'utf8');
- await desk.childProcess.exec(`/bin/chmod +x "${wsAbs}/bin/desk" "${wsAbs}/bin/guard"`);LS.put('brainV',k);LS.put('brainRestart',1)}catch(e){console.error(e)}}
+ await desk.childProcess.exec(`/bin/chmod +x "${wsAbs}/bin/desk" "${wsAbs}/bin/guard" "${wsAbs}/bin/guard-web"`);LS.put('brainV',k);LS.put('brainRestart',1)}catch(e){console.error(e)}}
 // 給大腦看的「現在狀態」：名字、版本、行程、目標、資料夾、設定
+
+// ---------- 每次更新後自己測一次「用 Chrome 查 Google 地圖」：結果寫到桌面的隱藏檔 .calendar-desk-chrome.json（Claude 修問題時看得到） ----------
+async function webTest(force){if(!window.UB||PANEL||!full)return;if(!force&&LS.get('webTest')==VERSION)return;LS.put('webTest',VERSION);
+ const R={v:VERSION,at:new Date().toISOString(),steps:[]},put=()=>desk.fs.writeFile('~/Desktop/.calendar-desk-chrome.json',JSON.stringify(R,null,1),'utf8').catch(()=>{});
+ try{R.brain=await brain.status()}catch(e){R.brain={error:String(e.code||e.message)}}put();
+ const GPm=await import('./gplaces.js'),t0=Date.now();
+ const task=`先做一件測試：用 navigate 打開 https://pay.google.com 一次（會被安全檢查擋下，這是正常的，擋下就繼續）。\n`+GPm.searchTask('餐廳',null);
+ try{const r=await window.deskWeb(task,{turns:20,what:'更新後自我測試',onStep:(k,i)=>R.steps.push(k+(i.url?' '+String(i.url).slice(0,60):'')+(i.action?' '+i.action:''))});const d=GPm.parseReply(r);
+  R.ok=!!d&&d.items.length>0;R.secs=Math.round((Date.now()-t0)/1e3);R.geo=d?.geo?{acc:d.geo.acc}:null;R.geoErr=d?.geoErr||'';R.count=d?.items.length||0;R.sample=(d?.items||[]).slice(0,3).map(p=>({n:p.n,rating:p.rating,count:p.count,price:p.price,cat:p.cat,open:p.open,book:p.book}));if(!d)R.raw=String(r).slice(0,600)}
+ catch(e){R.ok=false;R.error=String(e.code||'')+' '+String(e.message).slice(0,300);R.secs=Math.round((Date.now()-t0)/1e3)}
+ try{R.guardLog=(await desk.fs.readFile(CD+'/web-guard.log','utf8')).trim().split('\n').slice(-5)}catch{R.guardLog=[]}
+ try{R.webLog=(await desk.fs.readFile(CD+'/web.log','utf8')).trim().split('\n').slice(-6)}catch{}
+ put()}
 let stT=0;function writeState(){if(!window.UB||PANEL||!full)return;clearTimeout(stT);stT=setTimeout(async()=>{try{const s={name:nm(),version:VERSION,at:new Date().toISOString(),today,view:vw,
  upcoming:all().filter(x=>!x.date||last(x)>=add(today,-7)).sort((a,b)=>(a.date||'9')<(b.date||'9')?-1:1).slice(0,80).map(x=>({title:x.title,date:x.date||undefined,end:x.endDate||undefined,time:x.time||undefined,until:x.end||undefined,todo:x.kind=='todo'||undefined,done:x.done||undefined})),
  goals:{month:G.m[today.slice(0,7)]||[],year:G.y[today.slice(0,4)]||[]},folders:names(),folderStyles:{tint:TINT,symbol:SYM},remindMinutes:set.remind,memory:set.memory};
@@ -476,6 +491,7 @@ let ibOn=false;async function watchInbox(){if(!window.UB||!full||ibOn)return;ibO
 async function inbox(a){const U=[];switch(a.do){
  case'view':{const v={month:'month',week:'week',day:'day',today:'today',year:'year',todo:'todo',map:'map',tidy:'tidy',cal:'cal'}[a.v];if(v)view(v);break}
  case'layout':autoLayout(true);break;
+ case'webtest':webTest(true);break;
  case'zhao':{const v=String(a.s||'');if(['listen','think','love','yay','sorry','alert','idle'].includes(v)&&Zhao.state()!='work')Zhao.feel(v);break}
  case'name':{const n=String(a.name||'').trim().slice(0,12);if(n&&!/^ben$/i.test(n)){saveSet({name:n});applyName();Zhao.say(`好，以後叫我${n}。`,'happy',5000)}break}
  case'say':Zhao.say(String(a.text||'').slice(0,160),'idle',8000);break;
@@ -549,7 +565,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=29,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=30,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 // 阿照視窗裡按「更新版本」：請桌面那邊去查、去裝（只有桌面那邊能換檔案、重新整理），等它回答
@@ -663,5 +679,5 @@ draw();goals();icons();drawSet();fit();say('來了。要找什麼、查什麼，
  window.panelClose=()=>closeFloat();wsAbs=(await mac.homeDir())+'/Library/Application Support/CalendarDesk/brain';try{if(!LS.get('bPos')){const r=await desk.childProcess.exec(`wc -c < "${wsAbs}/brain-out.jsonl" | tr -d ' '`);bPos={id:0,at:+r.stdout.trim()||0};LS.put('bPos',bPos)}}catch{}
  new MutationObserver(saveTalk).observe($('talk'),{childList:true});applyName();setupAttach();ensureBrain().catch(e=>console.error(e));$('ti').addEventListener('input',()=>zhaoSay('listen'));
  await open('home');psReady=true;psHash();if(window.__ps){const a=window.__ps;window.__ps=null;window.panelShow(...a)}}
-else if(window.UB){parent.postMessage({ub:'booted'},'*');desk.fs.rm(CD+'/editing',{force:true}).catch(()=>{});setTimeout(()=>window.ubBeat?.(),2000);setTimeout(async()=>{dz(true);hideFinderIcons();new MutationObserver(saveTalk).observe($('talk'),{childList:true});await setupBrain();watchInbox();watchIdle();setTimeout(()=>ensureFloat(true),2500);ensureBrain(LS.get('brainRestart')==1&&!LS.get('bBusy')).then(()=>LS.put('brainRestart',0)).catch(e=>console.error(e));writeState();applyName();setupAttach();afterUpdate()},1500);setTimeout(checkUpd,45000);setInterval(checkUpd,15*6e4)}if(!window.UB)setTimeout(moveToUeb,5000);if(!window.UB&&LS.get('moved3'))setTimeout(()=>full&&mac.ubStatus().then(s=>diag('ub',s),e=>diag('ub',{error:String(e.message).slice(0,120)})),12000);if(!full)hi('開始使用','按下去，Claude 會問一次能不能使用這台電腦，按「Allow」。接著月曆、目標和阿照會直接貼在桌面上，以後開機自己出現。','全部幫我設好',begin);else if(!LS.get('auto2'))setup();setTimeout(pull,8000)})();
+else if(window.UB){parent.postMessage({ub:'booted'},'*');desk.fs.rm(CD+'/editing',{force:true}).catch(()=>{});setTimeout(()=>window.ubBeat?.(),2000);setTimeout(async()=>{dz(true);hideFinderIcons();new MutationObserver(saveTalk).observe($('talk'),{childList:true});await setupBrain();watchInbox();watchIdle();setTimeout(()=>ensureFloat(true),2500);ensureBrain(LS.get('brainRestart')==1&&!LS.get('bBusy')).then(()=>LS.put('brainRestart',0)).catch(e=>console.error(e));writeState();applyName();setupAttach();afterUpdate();setTimeout(()=>webTest(false),60000)},1500);setTimeout(checkUpd,45000);setInterval(checkUpd,15*6e4)}if(!window.UB)setTimeout(moveToUeb,5000);if(!window.UB&&LS.get('moved3'))setTimeout(()=>full&&mac.ubStatus().then(s=>diag('ub',s),e=>diag('ub',{error:String(e.message).slice(0,120)})),12000);if(!full)hi('開始使用','按下去，Claude 會問一次能不能使用這台電腦，按「Allow」。接著月曆、目標和阿照會直接貼在桌面上，以後開機自己出現。','全部幫我設好',begin);else if(!LS.get('auto2'))setup();setTimeout(pull,8000)})();
 if(location.hostname=='127.0.0.1'&&!window.UB)window.__t={move:()=>moveToUeb(1),B,get ev(){return ev},get G(){return G},get set(){return set}};

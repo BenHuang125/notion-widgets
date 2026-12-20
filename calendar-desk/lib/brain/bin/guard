@@ -15,6 +15,9 @@ if printf '%s' "$cmd" | /usr/bin/grep -Eq '(^|[;&|[:space:]])(rm|rmdir|unlink|sr
   fi
 fi
 printf '%s' "$cmd" | /usr/bin/grep -Eq 'diskutil[[:space:]]+(erase|partition|zero|secureErase|apfs[[:space:]]+delete)|csrutil|spctl[[:space:]]+--master|security[[:space:]]+(delete|dump|find-generic-password|find-internet-password)|launchctl[[:space:]]+(bootout|remove)[[:space:]]+system|mkfs|(^|[;&|[:space:]])dd[[:space:]]+if=|curl[^|]*\|[[:space:]]*(ba|z)?sh|chmod[[:space:]]+-R[[:space:]]+777[[:space:]]+/|>[[:space:]]*/dev/(disk|rdisk)|pmset|systemsetup|fdesetup|tmutil[[:space:]]+delete|killall[[:space:]]+(-9[[:space:]]+)?(loginwindow|WindowServer)|shutdown|halt|reboot' && deny "這個指令太危險，不能做。"
+case "$all" in
+  *approve.json*|*web-tabs.json*|*web-guard.log*|*bin/guard*|*.claude/settings*) deny "這是安全檢查和授權的檔案，阿照不能改。";;
+esac
 case "$path" in
   /System/*|/Library/*|/usr/*|/bin/*|/sbin/*|/etc/*|/private/etc/*|*/.ssh/*|*/Keychains/*) deny "這個位置是系統的，不能改。";;
   */calendar-desk.widget/index.jsx|*/calendar-desk.widget/lib/ub.js) deny "這是連接桌面的核心檔，不能改。";;

@@ -22,6 +22,9 @@ async function find(){if(bin)return bin;for(const p of['/.local/bin/claude','/.c
 export async function status(){await find();const v=await claude(['--version'],{idle:20000}),a=await claude(['auth','status'],{idle:20000});let j={};try{j=JSON.parse(a.out)}catch{}
  return{version:v.out.trim().slice(0,60),loggedIn:!!j.loggedIn,method:String(j.authMethod||''),plan:String(j.subscriptionType||'')}}
 export const login=()=>find().then(()=>claude(['auth','login'],{idle:3e5,max:3e5}));
+// 安全檢查（bin/guard、bin/guard-web）直接用 --settings 交給 Claude Code：
+// 放在資料夾的 .claude/settings.json 的話，資料夾沒被「信任」時 Claude Code 會略過裡面的安全檢查，所以不能只靠那個檔。
+const HOOKS=ws=>JSON.stringify({hooks:{PreToolUse:[{matcher:'Bash|Write|Edit',hooks:[{type:'command',command:`/bin/bash "${ws}/bin/guard"`}]},{matcher:'mcp__claude-in-chrome__.*',hooks:[{type:'command',command:`/bin/bash "${ws}/bin/guard-web"`}]}]}});
 const KIT={chat:[],web:['WebSearch','WebFetch']};
 // onStep 收到「正在做什麼」，onText 收到目前為止的答案
 export async function ask(prompt,{kit='web',rule='',model='',turns=30,idle=180000,onStep,onText,signal}={}){
@@ -36,7 +39,20 @@ export async function ask(prompt,{kit='web',rule='',model='',turns=30,idle=18000
  if(!last)throw E(/log ?in|auth/i.test(r.out+r.err)?'login':'failed',(r.err||r.out).trim().slice(0,200));
  if(last.is_error||last.subtype!='success'){const s=String(last.result||last.subtype||'');throw E(/not logged in|login|authenticat/i.test(s)?'login':/limit/i.test(s)?'limit':last.subtype=='error_max_turns'?'too_long':'failed',s.slice(0,200))}
  return String(last.result||text).trim()}
-export const say=e=>({missing:'這台 Mac 找不到 Claude Code，所以我還不能上網查。',login:'Claude Code 還沒登入，登入一次我就能上網查了。',limit:'Claude 用量到上限了，晚點再試。',stuck:'等太久沒有回應，我先停下來了。',too_long:'這件事太大，我做到一半停了。分小一點再叫我。',cancelled:'好，不查了。'})[e?.code]||'沒有成功：'+String(e?.message||e).slice(0,120);
+// ---------- 用 Ben 自己的 Chrome 做事（地圖找店、拿位置、填訂位） ----------
+// 只給瀏覽器工具；每個動作先經過阿照資料夾裡的 bin/guard-web（付款、密碼、帳號設定打不開；網頁上只能跑固定的小程式；打字要 Ben 先按同意）。
+// Chrome 沒開也沒關係：先在背景把 Chrome 叫起來（不搶畫面），等擴充功能連上再開始。
+export async function web(prompt,{cwd,model='sonnet',turns=25,idle=150000,max=240000,onStep,signal}={}){
+ await find();try{await proc('/usr/bin/open',['-g','-a','Google Chrome'],{idle:15000})}catch{}
+ let last=null,text='';
+ const args=['-p','--output-format','stream-json','--verbose','--tools','','--chrome','--allowedTools','mcp__claude-in-chrome','--strict-mcp-config','--mcp-config','{"mcpServers":{}}','--setting-sources','project','--settings',HOOKS(cwd),'--disable-slash-commands','--no-session-persistence','--permission-mode','dontAsk','--max-turns',String(turns),'--model',model];
+ const r=await claude(args,{input:prompt,cwd,idle,max,signal,onLine:m=>{
+  if(m.type=='assistant')for(const b of m.message?.content||[]){if(b.type=='tool_use')onStep?.(b.name.replace('mcp__claude-in-chrome__',''),b.input||{});if(b.type=='text')text=b.text}
+  if(m.type=='result')last=m}});
+ if(!last)throw E(/log ?in|auth/i.test(r.out+r.err)?'login':'failed',(r.err||r.out).trim().slice(0,200));
+ if(last.is_error||last.subtype!='success'){const s=String(last.result||last.subtype||'');throw E(/not logged in|login|authenticat/i.test(s)?'login':/limit/i.test(s)?'limit':last.subtype=='error_max_turns'?'too_long':/not connected|no browsers|extension/i.test(s)?'chrome':'failed',s.slice(0,200))}
+ const out=String(last.result||text).trim();if(/browser extension is not connected|no browsers are connected/i.test(out))throw E('chrome',out.slice(0,200));return out}
+export const say=e=>({missing:'這台 Mac 找不到 Claude Code，所以我還不能上網查。',login:'Claude Code 還沒登入，登入一次我就能上網查了。',limit:'Claude 用量到上限了，晚點再試。',stuck:'等太久沒有回應，我先停下來了。',too_long:'這件事太大，我做到一半停了。分小一點再叫我。',cancelled:'好，不查了。',chrome:'Chrome 沒有連上：要用你的 Chrome，Chrome 裡的 Claude 擴充功能要登入同一個 Claude 帳號。'})[e?.code]||'沒有成功：'+String(e?.message||e).slice(0,120);
 
 // ---------- 阿照的大腦（桌面層版）：真的會動手的助理 ----------
 // 在阿照自己的工作資料夾裡跑 Claude Code：會下指令、讀寫檔案、上網、看圖、派小幫手（.claude/agents 裡的）。
@@ -45,7 +61,7 @@ const TOOLS='Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,Task,Agent,TodoWr
 export async function agent(prompt,{cwd,session='',model='sonnet',turns=80,onStep,onText,onInit,signal}={}){
  await find();let text='',last=null,sid=session;
  const args=['-p','--output-format','stream-json','--verbose','--include-partial-messages','--model',model,'--max-turns',String(turns),
-  '--allowedTools',TOOLS,'--permission-mode','dontAsk','--setting-sources','project','--strict-mcp-config','--mcp-config','{"mcpServers":{}}','--add-dir',home,'--no-chrome'];
+  '--allowedTools',TOOLS,'--permission-mode','dontAsk','--setting-sources','project','--settings',HOOKS(cwd),'--strict-mcp-config','--mcp-config','{"mcpServers":{}}','--add-dir',home,'--no-chrome'];
  if(session)args.push('--resume',session);
  const r=await claude(args,{input:prompt,cwd,idle:240000,max:1.8e6,signal,onLine:m=>{
   if(m.type=='system'&&m.subtype=='init'&&m.session_id){sid=m.session_id;onInit?.(sid)}
@@ -61,12 +77,12 @@ export async function agent(prompt,{cwd,session='',model='sonnet',turns=80,onSte
 // 大腦是 Mac 上一個獨立在跑的程式：畫面重開（更新、阿照改程式）它照樣做完手上的事，畫面回來再接著讀它的進度。
 // 送話：寫一行到 brain-in.jsonl；它的每個動作、每段文字都寫進 brain-out.jsonl，畫面從上次讀到的地方接著讀。
 const q=s=>"'"+String(s).replace(/'/g,"'\\''")+"'";
-const LIVE_ARGS=m=>['-p','--input-format','stream-json','--output-format','stream-json','--verbose','--include-partial-messages','--model',m,'--max-turns','200',
- '--allowedTools',TOOLS,'--permission-mode','dontAsk','--setting-sources','project','--strict-mcp-config','--mcp-config','{"mcpServers":{}}','--add-dir',home,'--no-chrome'];
+const LIVE_ARGS=(m,ws)=>['-p','--input-format','stream-json','--output-format','stream-json','--verbose','--include-partial-messages','--model',m,'--max-turns','200',
+ '--allowedTools',TOOLS,'--permission-mode','dontAsk','--setting-sources','project','--settings',HOOKS(ws),'--strict-mcp-config','--mcp-config','{"mcpServers":{}}','--add-dir',home,'--no-chrome'];
 let W='',reader=null,onEv=null;
 // 叫醒大腦：已經在跑就沿用（不打斷手上的事）；restart=true 時重開（例如規則換新了，而且它閒著）
 export async function daemon({cwd,model='opus',restart=false}={}){await find();W=cwd;const env=ENV.filter(x=>x!='-u').map(k=>'-u '+k).join(' '),id=Date.now();
- const run=`${[...LIVE_ARGS(model)].map(q).join(' ')}`;
+ const run=`${[...LIVE_ARGS(model,cwd)].map(q).join(' ')}`;
  const sh=`cd ${q(cwd)} || exit 1
 P=brain.pid; alive(){ [ -f $P ] && kill -0 "$(cat $P)" 2>/dev/null; }
 if alive && [ ${restart?1:0} = 0 ]; then echo running; exit 0; fi
