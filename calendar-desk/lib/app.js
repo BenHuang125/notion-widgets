@@ -5,6 +5,7 @@ import {pages,open,shut,fill,spin,cur as page,head,roll,ic,I} from './panel.js';
 import * as MapWin from './map.js';
 import * as Agent from './agent.js';
 import {rich as richHTML} from './rich.js';
+import * as TRA from './brain/bin/tra.mjs';
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const {parse,iso,day,add,p2}=Desk,{folder,png,SYM,TINT}=Art,W='日一二三四五六';
 let today=iso(new Date()),cur=today.slice(0,7),ev=new Map(),G={m:{},y:{}},hasG=false,fo={};
@@ -47,7 +48,7 @@ const PANEL=!!window.UBPANEL;
 const diag=(k,d)=>{const s=JSON.stringify(d).replace(/\d{4,}/g,'#');if(!db||LS.get('dg'+k)==s)return;LS.put('dg'+k,s);q('dg'+k,()=>db.doc('diag/'+k).set({at:Date.now(),...d}))};
 window.deskDiag=(k,d)=>diag(k,d);
 // 地圖等地方交給阿照（大腦）做事：跟 Ben 在聊天打字一樣，會出現在聊天紀錄
-window.deskTell=t=>{if(!window.UB||PANEL||!full)return;say(t,'me');brainChat(t,say(''))};window.deskStop=()=>brain.interrupt();
+window.deskTell=t=>{if(!window.UB||PANEL||!full)return;say(t,'me');brainChat(t,say(''))};window.deskStop=()=>hardStop();
 // Ben 的姓名和手機：只存在這台 Mac（me.json，只有 Ben 自己讀得到）；看不見的瀏覽器填表時才用，阿照本身讀不到
 window.deskMe=async m=>{if(!window.UB||PANEL||!m?.name||!m?.phone)return;try{await mac.run('/bin/sh',['-c','umask 077; cat > "$1"','sh',(await mac.homeDir())+'/Library/Application Support/CalendarDesk/me.json'],JSON.stringify({name:m.name,phone:m.phone}))}catch(e){console.error(e)}};
 function meForm(){if($('mefm'))return;const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');const me=LS.get('me')||{},d=document.createElement('form');d.id='mefm';d.className='mefm';
@@ -336,7 +337,7 @@ async function checkBrain(force){if(!full||!force&&LS.get('brain')?.ok)return;co
 const aiP=window.claude?.use?window.claude.use('sample').catch(()=>null):Promise.resolve(null);let turns=[],busy=false,ctl=null;
 const ERR={not_granted:'你還沒允許我用 Claude。關掉重開，再按允許。',rate_limited:'Claude 用量暫時到上限了，晚點再試。行程和整理還是可以叫我做。',session_expired:'Claude 登入過期了，重新登入再試。',sampling_disabled:'這個帳號目前不能在這裡用 Claude。',refused:'這個我沒辦法回答。'};
 $('clr').onclick=()=>clearChat();$('memo').onclick=()=>memBook();
-$('tf').onsubmit=async e=>{e.preventDefault();if(busy&&window.UB&&pendT.length&&!$('ti').value.trim()){brain.interrupt();$('ts').textContent='停止中…';return}if(busy&&!window.UB){ctl?.abort();return}const t=$('ti').value.trim();if(!t||stop())return;$('ti').value='';say(t,'me');
+$('tf').onsubmit=async e=>{e.preventDefault();if(busy&&window.UB&&pendT.length&&!$('ti').value.trim()){hardStop();$('ts').textContent='停止中…';return}if(busy&&!window.UB){ctl?.abort();return}const t=$('ti').value.trim();if(!t||stop())return;$('ti').value='';say(t,'me');
  // 桌面層：每一句都交給大腦讀懂後再決定要做什麼（不再用關鍵字猜：以前「在哪」會被當成找地址、「更新」不經過大腦）
  if(window.UB&&full){if(busy&&!pendT.length)busy=false;return smart(t,say(''))}
  if(Agent.run(t))return;
@@ -461,14 +462,14 @@ async function openFloat(q='',pg=''){if(!window.UB||!full||PANEL)return open(pg|
 async function closeFloat(){try{await floatCmd('hide')}catch{}}
 // ---------- 阿照的大腦（桌面層）：真的會動手、有記憶、會派小幫手 ----------
 const CD='~/Library/Application Support/CalendarDesk',WS=CD+'/brain';let wsAbs='';
-const BRAIN_FILES=['CLAUDE.md','.claude/settings.json','.claude/agents/operator.md','.claude/agents/researcher.md','.claude/agents/vision.md','.claude/agents/developer.md','bin/desk','bin/guard','bin/web','bin/web.mjs','bin/webd.mjs','bin/rt-setup'];
+const BRAIN_FILES=['CLAUDE.md','.claude/settings.json','.claude/agents/operator.md','.claude/agents/researcher.md','.claude/agents/vision.md','.claude/agents/developer.md','bin/desk','bin/guard','bin/web','bin/web.mjs','bin/webd.mjs','bin/rt-setup','bin/tra','bin/tra.mjs'];
 // 把大腦的規則、小幫手、安全檢查放進阿照的工作資料夾；記憶本和 Ben 的改動清單不會被蓋掉
 async function setupBrain(){if(!window.UB||!full)return;try{if(set.name=='Ben'&&!LS.get('nameFix')){saveSet({name:''});LS.put('nameFix',1);location.reload();return}if(!LS.get('mc8')){try{const H0=await mac.homeDir(),f=H0+'/Library/Application Support/CalendarDesk/brain/my-changes.md';if(await desk.fs.exists(f)){await desk.fs.rename(f,f.replace('.md','-舊.md'))}}catch{}LS.put('mc8',1)}const H=await mac.homeDir();wsAbs=H+'/Library/Application Support/CalendarDesk/brain';brain.useBrain(desk,H);
  const k='b'+VERSION;if(LS.get('brainV')==k&&await desk.fs.exists(WS+'/bin/desk'))return;
  for(const d of['/.claude/agents','/bin','/uploads'])await desk.fs.mkdir(WS+d,{recursive:true});
  for(const f of BRAIN_FILES){let t=await(await fetch('brain/'+f,{cache:'no-store'})).text();if(f.endsWith('settings.json'))t=t.replace('__WS__',wsAbs);await desk.fs.writeFile(WS+'/'+f,t,'utf8')}
  for(const f of['memory.md','my-changes.md'])if(!await desk.fs.exists(WS+'/'+f))await desk.fs.writeFile(WS+'/'+f,await(await fetch('brain/'+f,{cache:'no-store'})).text(),'utf8');
- await desk.childProcess.exec(`/bin/chmod +x "${wsAbs}/bin/desk" "${wsAbs}/bin/guard" "${wsAbs}/bin/web" "${wsAbs}/bin/rt-setup"; /bin/rm -f "${wsAbs}/bin/guard-web" "${wsAbs}/bin/guard-web.js" "${wsAbs}/../approve.json" "${wsAbs}/../confirm.json" "${wsAbs}/../web-tabs.json"`);LS.put('brainV',k);LS.put('brainRestart',1);LS.put('rtOK','')}catch(e){console.error(e)}}
+ await desk.childProcess.exec(`/bin/chmod +x "${wsAbs}/bin/desk" "${wsAbs}/bin/guard" "${wsAbs}/bin/web" "${wsAbs}/bin/rt-setup" "${wsAbs}/bin/tra"; /bin/rm -f "${wsAbs}/bin/guard-web" "${wsAbs}/bin/guard-web.js" "${wsAbs}/../approve.json" "${wsAbs}/../confirm.json" "${wsAbs}/../web-tabs.json"`);LS.put('brainV',k);LS.put('brainRestart',1);LS.put('rtOK','')}catch(e){console.error(e)}}
 // 看不見的瀏覽器要用的 Node 和瀏覽器控制程式：沒裝好就裝（核對官方檢查碼，不用管理員密碼）
 let rtRun=null;async function rtSetup(){if(!window.UB||PANEL||!full)return;if(LS.get('rtOK')==VERSION)return'ok';return rtRun??=(async()=>{try{const r=String(await mac.run('/bin/bash',[wsAbs+'/bin/rt-setup'],'',600000)).trim();diag('rt',{r:r.slice(-160)});if(/ok$/.test(r))LS.put('rtOK',VERSION);return r}catch(e){diag('rt',{e:String(e.message||e).slice(0,200)});return'✗ '+String(e.message||e).slice(0,160)}finally{rtRun=null}})()}
 // 給大腦看的「現在狀態」：名字、版本、行程、目標、資料夾、設定
@@ -488,6 +489,7 @@ async function brainDump(){const r={};try{r.alive=await brain.alive()}catch{}
 async function selfTest(force){if(!window.UB||PANEL||!full)return;const k=VERSION+(SAFE()?'s':'');if(!force&&LS.get('selfT')==k)return;if(cur1||pendT.length){setTimeout(()=>selfTest(force),30000);return}LS.put('selfT',k);
  const R={v:VERSION,safe:SAFE(),at:new Date().toISOString()},put=()=>desk.fs.writeFile('~/Desktop/.calendar-desk-selftest.json',JSON.stringify(R,null,1),'utf8').catch(()=>{});let t=performance.now();
  try{const w=await jobWeather({place:'台中',days:1});R.weather={ok:true,ms:Math.round(performance.now()-t),text:w.slice(0,60)}}catch(e){R.weather={ok:false,e:String(e.message||e).slice(0,100)}}
+ try{t=performance.now();const r=await jobTrain('彰化到新烏日 明天 6點到8點');R.tra={ok:r.rows.length>0,ms:Math.round(performance.now()-t),n:r.rows.length,head:r.text.split('\n').slice(0,3)}}catch(e){R.tra={ok:false,e:String(e.message||e).slice(0,160)}}
  if(!SAFE()){t=performance.now();const j=await route1('明天台中會下雨嗎');R.router={ok:j?.job=='weather',ms:Math.round(performance.now()-t),ans:j}}
  t=performance.now();try{await ensureBrain();const res=new Promise(ok=>{selfT=ok;setTimeout(()=>{if(selfT===ok){selfT=null;ok(null)}},90000)});lastSend='self';await brain.send('（系統自我測試，不是 Ben 在問：不要用任何工具，只回「OK」兩個字。）');const r=await res;R.brain={ok:!!r&&!r.err,ms:Math.round(performance.now()-t),...(r||{timeout:true})}}catch(e){R.brain={ok:false,e:String(e.message||e).slice(0,120)}}
  if(!R.brain.ok||R.router&&!R.router.ok)R.dump=await brainDump();await put();
@@ -566,7 +568,7 @@ function card(){const w=document.createElement('div');w.className='work';w.inner
 function stepLine(c,txt,id){const li=document.createElement('li');li.textContent=txt;c.ol.append(li);if(id)c.tools.set(id,li);c.w.querySelector('b').textContent=txt.replace(/…$/,'')+'…';$('talk').scrollTop=1e6;saveTalk();workBub(c);return li}
 // 聊天沒打開時：阿照旁邊的框列出正在做的步驟（做完打勾），可以按停下來
 function workBub(c){if(PANEL||page=='chat'||!c)return;const L=[...c.ol.children].filter(li=>li.className!='say').slice(-4).map(li=>({t:li.textContent,s:li.className=='ok'?'d':li.className=='bad'?'x':'r'}));if(!L.length)return;const s=Math.round((Date.now()-c.t0)/1000);
- Zhao.say('',{title:'正在處理',steps:L,secs:s<60?`${s} 秒`:`${s/60|0} 分`,btns:[['停下來',()=>brain.interrupt()]]})}
+ Zhao.say('',{title:'正在處理',steps:L,secs:s<60?`${s} 秒`:`${s/60|0} 分`,btns:[['停下來',()=>hardStop()]]})}
 // 大腦回答開頭可以帶一個心情標記〔開心〕〔抱歉〕〔驚訝〕〔愛心〕〔思考〕，阿照照著做表情；畫面上不顯示
 const MOOD=/^\s*〔(開心|抱歉|驚訝|愛心|思考)〕\s*/,MOODS={開心:'yay',抱歉:'sorry',驚訝:'alert',愛心:'love',思考:'think'};
 const clean=t=>String(t||'').replace(MOOD,'').replace(BTN,'').replace(/\[\[[^\]]*$/,'').trim();
@@ -604,6 +606,7 @@ let mapCtx=[];async function pullMap(){if(!PANEL)return;const f=CDA_()+'/maplog.
 // 第 0 層：句型很明顯的，直接判斷（不叫 AI，瞬間）
 function rule0(t){const s=t.trim();if(s.length>40||/\n/.test(s))return null;
  if(/天氣|下雨|下不下雨|氣溫|幾度|會不會冷|冷不冷|熱不熱/.test(s)&&!/提醒|行程|傳|LINE/i.test(s))return{job:'weather',place:s.replace(/今天|明天|後天|這週|這周|週末|周末|這幾天|一週|接下來|的|天氣|怎樣|怎麼樣|如何|會不會|下不下雨|下雨|嗎|？|\?|氣溫|幾度|冷不冷|熱不熱|冷|熱|幫我|查|看|一下|現在/g,'').trim(),days:/週|周|這幾天|接下來/.test(s)?7:/後天/.test(s)?3:/明天/.test(s)?2:1};
+ if(TRA.isTrain(s))return{job:'train',q:s};
  if(/美食|餐廳|小吃|咖啡廳|咖啡店|火鍋|燒肉|拉麵|早午餐|甜點|酒吧|吃什麼|好吃的|宵夜/.test(s)&&!/訂位|預約|訂|約|提醒|行程|傳|LINE|比較|推薦一間/i.test(s))return{job:'map',q:s};
  const m=s.match(/^(?:幫我)?(?:打開|開|看|切到|去)?\s*(地圖|行事曆|月曆|待辦|整理)(?:頁|畫面)?$/);if(m)return{job:'view',v:{地圖:'map',行事曆:'month',月曆:'month',待辦:'todo',整理:'tidy'}[m[1]]};
  return null}
@@ -628,6 +631,11 @@ async function jobSite(j,t){const out=String(await mac.run(wsAbs+'/bin/web',['ru
  if(/^✗|\n✗/.test(out)||/⚠ 停/.test(out))return{agent:`${t}\n\n（剛剛照學過的「${j.site}」步驟直接跑，沒有完全成功，下面是跑到哪裡、現在頁面上的東西。從這裡接著做完，做完用 web save 更新步驟：\n${out.slice(0,2500)}）`};
  const k=out.indexOf('— 結果 —');if(k<0)return{agent:`${t}\n\n（照學過的「${j.site}」步驟跑完了，但步驟裡沒有讀結果的一步。下面是最後的頁面，整理成一項一行給 Ben，再用 web save 把讀結果的 table 步驟加上去：\n${out.slice(-2500)}）`};
  return(j.say||'查好了')+'\n'+out.slice(k+7).trim()}
+// 台鐵：直接跟台鐵網站拿（不開網頁、不叫 AI），約 1 秒
+async function jobTrain(t){const jar=CDA_()+'/tra-cookie.txt',UA='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
+ const c=['-s','--compressed','-m','12','-A',UA,'-b',jar,'-c',jar];
+ const http={get:u=>mac.run('/usr/bin/curl',[...c,u],null,15000),post:(u,b)=>mac.run('/usr/bin/curl',[...c,'-e',u.replace('querybytime','gobytime'),'--data-binary','@-',u],b,15000)};
+ return TRA.query(t,http)}
 // 回答：聊天裡一則（排好版），聊天沒打開時阿照旁邊冒出來
 function answer(text,btns=[]){const p=document.createElement('p');p.className='ans rich';p.innerHTML=richHTML(text);$('talk').append(p);$('talk').scrollTop=1e6;saveTalk();Zhao.feel('yay');if(page!='chat')Zhao.say(text,{mood:'happy',btns,more:()=>talk()})}
 async function runJob(j,t){switch(j.job){
@@ -635,6 +643,7 @@ async function runJob(j,t){switch(j.job){
  case'view':{const v={month:'month',week:'week',today:'today',year:'year',todo:'todo',map:'map',tidy:'tidy'}[j.v];if(!v)return false;if(page)shut();view(v);return true}
  case'add':{const r=await act({do:'add',kind:j.kind,title:j.title,where:j.where,date:j.date,time:j.time,until:j.until},[]);if(!r)return false;answer('加好了：'+r);return true}
  case'weather':answer(await jobWeather(j));return true;
+ case'train':{let r;try{r=await jobTrain(String(j.q||t))}catch(e){diag('train',{e:String(e.message||e).slice(0,120)});brainChat(`${t}\n\n（桌面直接查台鐵沒成功：${String(e.message||e).slice(0,80)}。請用 tra 指令再查一次，不要開網頁。）`,say(''),t);return true}answer(r.text);return true}
  case'site':{const r=await jobSite(j,t);if(r.agent){brainChat(r.agent,say(''),t);return true}answer(r);return true}}
  return false}
 // 每件事花多少時間、走哪一層：寫在桌面的隱藏報告（.calendar-desk-timing.json），慢在哪看數字就知道
@@ -649,6 +658,9 @@ async function brainChat(t,p,orig,meta){p.remove();try{await pullMap()}catch{}co
  try{const images=[];for(const f of att.splice(0).slice(0,6)){const type=/^image\/(png|jpeg|gif|webp)$/.test(f.type)?f.type:'image/png';images.push({type,data:b64(new Uint8Array(await f.arrayBuffer()))})}drawAtt();
   await ensureBrain();pendT.push(show0);LS.put('bBusy',1);if(!cur1)cur1=card();cur1.meta=meta||{t0:performance.now(),rms:0,layer:3};lastSend='user';await brain.send(`${t}\n\n（現在時間 ${new Date().toLocaleString('zh-TW',{hour12:false})}）`,images)}
  catch(x){say('現在叫不醒大腦：'+brain.say(x),'');busy=false;$('ts').textContent='送出'}saveTalk()}
+// 停止：先請大腦停；正在跑的上網指令直接結束；3 秒後還沒停就整個重開大腦（保證按了就停）
+async function hardStop(){brain.interrupt();mac.run('/usr/bin/pkill',['-f','CalendarDesk/brain/bin/(web|tra)\\.mjs']).catch(()=>{});mac.run(wsAbs+'/bin/web',['stop'],'',5000).catch(()=>{});
+ setTimeout(async()=>{if(!busy)return;await ensureBrain(true).catch(()=>{});pendT.length=0;LS.put('bBusy',0);busy=false;$('ts').textContent='送出';if(cur1){cur1.p.hidden=false;cur1.p.textContent='好，停下來了。'}cur1=null;Zhao.say('好，停下來了。','sorry',4000);saveTalk()},3000)}
 let brainUp=null;async function ensureBrain(restart){if(!brainUp||restart)brainUp=(async()=>{await brain.daemon({cwd:wsAbs,model:SAFE()?'opus':'sonnet',restart});brain.follow(wsAbs,bPos.at||0,onBrain)})().catch(e=>{brainUp=null;throw e});return brainUp}
 // 聊天裡的按鈕：選項／下一步／復原，按了就等於同意，直接送給阿照去做
 $('talk').addEventListener('click',async e=>{const b=e.target.closest('.qb');if(!b)return;const row=b.parentElement;
@@ -664,7 +676,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=42,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=43,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 // 阿照視窗裡按「更新版本」：請桌面那邊去查、去裝（只有桌面那邊能換檔案、重新整理），等它回答

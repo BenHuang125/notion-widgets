@@ -96,6 +96,11 @@ async function snap(kw=''){const p=P();const L=await p.evaluate(kw=>{const t=s=>
 async function text(kw=''){const p=P();let s=await p.evaluate(()=>document.body.innerText.replace(/\n{3,}/g,'\n\n'));
  if(kw){const out=[];let i=0;while((i=s.indexOf(kw,i))>=0&&out.length<8){out.push(s.slice(Math.max(0,i-200),i+300));i+=kw.length}s=out.join('\n…\n')||`（頁面上沒有「${kw}」）`}
  return s.slice(0,4000)}
+// 下拉選單：馬上從現有選項挑（不等 30 秒）；找不到就立刻說有哪些選項
+async function pick(h,v){v=String(v);const r=await h.evaluate((el,v)=>{const n=s=>String(s).replace(/\s+/g,'').replace(/^0(\d)/,'$1').toLowerCase(),o=[...el.options];
+ let i=o.findIndex(x=>x.value==v||x.text.trim()==v);if(i<0)i=o.findIndex(x=>n(x.text)==n(v)||n(x.value)==n(v));if(i<0)i=o.findIndex(x=>n(x.text).includes(n(v)));
+ if(i<0)return{no:o.slice(0,30).map(x=>x.text.trim())};el.selectedIndex=i;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));return{ok:o[i].text.trim()}},v);
+ if(r.no)throw new Error(`選單裡沒有「${v}」，有的是：${r.no.join('／')}`);return r.ok}
 // ---------- 動作 ----------
 async function open(u){const why=badUrl(u);if(why){log('擋下 open '+u+'：'+why);throw new Error(why)}await browser();await P().goto(u,{waitUntil:'domcontentloaded',timeout:30000});return after('打開了：'+await P().title())}
 async function click(a){const h=await target(a);const i=await h.evaluate(INFO);const why=clickWhy(i);if(why){log('擋下 click '+i.text+'：'+why);throw new Error(why)}
@@ -104,9 +109,9 @@ async function click(a){const h=await target(a);const i=await h.evaluate(INFO);c
  if(/送出|確認|完成|預約|訂位|submit|confirm|book|reserve/i.test(i.label+' '+i.text))await P().evaluate(re=>{const R=new RegExp(re,'i');for(const c of document.querySelectorAll('input[type=checkbox]:checked')){const l=(c.labels&&c.labels[0]?c.labels[0].innerText:'')+(c.closest('label')?.innerText||'')+(c.parentElement?.innerText||'');if(R.test(l))c.click()}},MARKET.source).catch(()=>{});
  await h.click({timeout:8000});log('按 '+(i.text||i.label));return after('按了「'+(i.text||i.label).slice(0,30)+'」')}
 async function fill(a,v){const h=await target(a);const i=await h.evaluate(INFO);const[ok,val]=fillValue(i,v);if(!ok){log('擋下 fill '+i.label+'：'+val);throw new Error(val)}
- if(i.tag=='select'){await h.selectOption({label:val}).catch(()=>h.selectOption(val));}else await h.fill(val,{timeout:8000});log('填 '+(i.label||i.name)+(String(v).startsWith('@')?' ← '+v:''));return after('填好「'+(i.label||i.name).slice(0,20)+'」'+(String(v).startsWith('@')?'（'+v+'）':'：'+val))}
+ if(i.tag=='select')await pick(h,val);else await h.fill(val,{timeout:8000});log('填 '+(i.label||i.name)+(String(v).startsWith('@')?' ← '+v:''));return after('填好「'+(i.label||i.name).slice(0,20)+'」'+(String(v).startsWith('@')?'（'+v+'）':'：'+val))}
 async function select(a,v){const h=await target(a);const i=await h.evaluate(INFO);if(PERSONAL.test(i.label+' '+i.name)&&!/人數|大人|小孩|兒童|時間|日期|people|guest|party|size|time|date/i.test(i.label+' '+i.name))throw new Error('這是個人資料欄，不選。');
- await h.selectOption({label:String(v)}).catch(()=>h.selectOption(String(v)));return after('選了「'+v+'」')}
+ const got=await pick(h,v);return after('選了「'+got+'」')}
 async function check(a,on=true){const h=await target(a);const i=await h.evaluate(INFO);const why=checkWhy(i,on);if(why){log('擋下 check '+i.label+'：'+why);throw new Error(why)}
  if(i.checked!=on)await h.click({timeout:8000});return after((on?'勾了':'取消了')+'「'+(i.label||i.text).slice(0,30)+'」')}
 async function press(k){if(!/^(Enter|Tab|Escape|ArrowDown|ArrowUp|ArrowLeft|ArrowRight|PageDown|PageUp|Home|End|Space|Backspace)$/.test(k))throw new Error('只能按 Enter、Tab、方向鍵這類按鍵。');

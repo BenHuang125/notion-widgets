@@ -1,0 +1,6 @@
+#!/bin/bash
+# 台鐵時刻：直接跟台鐵拿資料，約 1 秒。用法：tra "彰化到新烏日 明天 6點到8點"
+D="$HOME/Library/Application Support/CalendarDesk"
+N="$D/rt/node/bin/node"
+[ -x "$N" ] || { echo "✗ 還在安裝，等一兩分鐘再試。"; exit 1; }
+exec "$N" "$(dirname "$0")/tra.mjs" "$@"

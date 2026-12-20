@@ -1,6 +1,6 @@
 {
- "v": 42,
- "notes": "第 42 版：修好自我考試讀不到大腦回答、分流小腦袋拿到舊答案的錯誤，關掉小腦袋的思考讓它更快；網頁卡住不會再無限等；出錯時把詳細紀錄存到桌面",
+ "v": 43,
+ "notes": "台鐵時刻改成直接跟台鐵拿資料（約 1 秒、不開網頁）；停止鍵按了一定會停",
  "files": [
   "index.jsx",
   "lib/agent.js",
@@ -16,6 +16,8 @@
   "lib/brain/bin/desk",
   "lib/brain/bin/guard",
   "lib/brain/bin/rt-setup",
+  "lib/brain/bin/tra",
+  "lib/brain/bin/tra.mjs",
   "lib/brain/bin/web",
   "lib/brain/bin/web.mjs",
   "lib/brain/bin/webd.mjs",
