@@ -1,6 +1,6 @@
 {
- "v": 30,
- "notes": "地圖改成用你的 Chrome 查 Google 地圖（星等、評論數、價位、有沒有開、能不能訂位），阿照秘書一步步帶你訂位、加行程、出門提醒、傳 LINE；拿掉假的內湖位置；Chrome 的動作都有安全檢查",
+ "v": 31,
+ "notes": "Claude Code 太舊時自動更新（舊版連不上 Chrome）；自我測試多記錄 Chrome 連線狀態",
  "files": [
   "index.jsx",
   "lib/agent.js",
