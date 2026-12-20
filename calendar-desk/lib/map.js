@@ -316,7 +316,7 @@ function style(tiles){const W=['interpolate',['exponential',1.6],['zoom']],F=['N
  {id:'place',type:'symbol',source:'o','source-layer':'place',filter:['in',['get','class'],['literal',['city','town','suburb','quarter','neighbourhood','village']]],layout:{'text-field':NAME,'text-font':F,'text-size':['match',['get','class'],'city',16,'town',14,13],'text-max-width':7},paint:{'text-color':'#f1eaff','text-halo-color':'#22144a','text-halo-width':2}}]}}
 // 先用 Google 地圖（Google 自己下載地圖圖片、自己留快取，放大縮小很順）；Google 連不上才用備用地圖（也是直接下載，不再一塊一塊經過 Mac 轉手）
 export let engine='';
-async function loadGoogle(){const k=await PL.key();if(!k)throw new Error('沒有金鑰');const G=await GM.loadScript(k);lib=GM.makeLib(G);
+async function loadGoogle(){const k=await PL.key();if(!k)throw new Error('沒有金鑰');PL.take('map');const G=await GM.loadScript(k);lib=GM.makeLib(G);
  map=new GM.GMap(G,$('mvw'),{center:loc.ll||[121.565,25.033],zoom:loc.ll?16:12,onPlace:async id=>{try{const g=await PL.place(id);if(g)place(toEntry(g))}catch(e){toast(e)}}});
  await Promise.race([new Promise(r=>map.once('load',r)),new Promise((_,no)=>setTimeout(()=>no(new Error('Google 地圖圖片沒有出來')),10000))]);map.on('moveend',()=>cluster());engine='google'}
 export function load(){return ready??=(async()=>{if(!loc.ll)await Promise.race([locate(),new Promise(r=>setTimeout(r,4000))]);

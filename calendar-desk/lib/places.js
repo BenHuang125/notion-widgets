@@ -14,15 +14,19 @@ export async function key(){if(KEY)return KEY;const h=await mac.homeDir();
 // 每天用了幾次（試用金鑰一天 100 次）
 const LS={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},put:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const today=()=>new Date().toISOString().slice(0,10);
-export const used=()=>{const u=LS.get('gpUse');return u?.d==today()?u.n:0};
-const bump=()=>LS.put('gpUse',{d:today(),n:used()+1});
+// 每天上限：每一種都控制在 Google 每月免費額度以內（每月約 900 次，免費是 1,000 次；地圖打開每月免費 10,000 次）
+export const CAP={search:30,place:30,photo:30,map:300};
+const U=()=>{const u=LS.get('gpUse2');return u?.d==today()?u:{d:today()}};
+export const used=(k='search')=>U()[k]||0;
+export const left=k=>CAP[k]-used(k);
+export function take(k){const u=U();if((u[k]||0)>=CAP[k])throw Object.assign(new Error('今天的免費次數用完了，明天會自動恢復'),{code:'quota'});u[k]=(u[k]||0)+1;LS.put('gpUse2',u)}
 const BASE=['id','displayName','location','rating','userRatingCount','priceRange','priceLevel','primaryTypeDisplayName','types','shortFormattedAddress','formattedAddress','currentOpeningHours.openNow','regularOpeningHours.periods','regularOpeningHours.weekdayDescriptions','nationalPhoneNumber','websiteUri','googleMapsUri','reservable','businessStatus'];
 const FIELDS=BASE.map(f=>'places.'+f).join(',')+',nextPageToken';
 // 跟 Google 要資料：金鑰用設定檔從標準輸入給 curl，不會出現在指令列上
-async function call(url,{body,mask}={}){const k=await key();if(!k)throw Object.assign(new Error('還沒有地圖金鑰'),{code:'nokey'});
+async function call(url,{body,mask,kind='search'}={}){const k=await key();if(!k)throw Object.assign(new Error('還沒有地圖金鑰'),{code:'nokey'});take(kind);
  const cfg=`header = "X-Goog-Api-Key: ${k}"\n${mask?`header = "X-Goog-FieldMask: ${mask}"\n`:''}header = "Accept-Language: zh-TW"\n${body?'header = "Content-Type: application/json"\n':''}`;
  const out=await mac.run('/bin/sh',['-c',body?'cfg=$(cat); printf "%s" "$cfg" | /usr/bin/curl -sS -m 20 -K - -X POST --data-binary "$2" "$1"':'cfg=$(cat); printf "%s" "$cfg" | /usr/bin/curl -sS -m 20 -K - "$1"','sh',url,body?JSON.stringify(body):''],cfg,25000);
- bump();let j;try{j=JSON.parse(out)}catch{throw new Error('Google 回的資料看不懂')}
+ let j;try{j=JSON.parse(out)}catch{throw new Error('Google 回的資料看不懂')}
  if(j.error){const m=String(j.error.message||''),q=/quota|RESOURCE_EXHAUSTED/i.test(m+j.error.status);throw Object.assign(new Error(q?'今天的免費查詢用完了，明天會自動恢復':m.slice(0,120)),{code:q?'quota':'api'})}
  return j}
 const post=body=>call('https://places.googleapis.com/v1/places:searchText',{body,mask:FIELDS});
@@ -47,10 +51,10 @@ export async function search(q,{ll,page=''}={}){const named=!!placeWords(q);cons
  const j=await post(body);return{items:(j.places||[]).map(card).filter(Boolean),next:j.nextPageToken||'',named,scope:named?placeWords(q):'你現在的位置附近'}}
 
 // 一間店（點地圖上 Google 自己標的店時用）
-export async function place(id){const j=await call(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}?languageCode=zh-TW&regionCode=TW`,{mask:BASE.join(',')});return card(j)}
+export async function place(id){const j=await call(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}?languageCode=zh-TW&regionCode=TW`,{mask:BASE.join(','),kind:'place'});return card(j)}
 // 點開一間店才拿：照片、評論、評論摘要（一天內同一間不重拿）。試用金鑰拿不到照片和評論，會回空的。
 export async function details(id){const k='pd:'+id,c=LS.get(k);if(c&&Date.now()-c.at<864e5)return c;
- const j=await call(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}?languageCode=zh-TW&regionCode=TW`,{mask:'photos,reviews,reviewSummary,editorialSummary'});
+ const j=await call(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}?languageCode=zh-TW&regionCode=TW`,{mask:'photos,reviews,reviewSummary,editorialSummary',kind:'place'});
  const rv=(j.reviews||[]).slice(0,5).map(r=>({who:r.authorAttribution?.displayName||'',stars:+r.rating||0,when:r.relativePublishTimeDescription||'',text:r.text?.text||r.originalText?.text||''})).filter(r=>r.text||r.stars);
- const photos=[];for(const p of(j.photos||[]).slice(0,4)){try{const m=await call(`https://places.googleapis.com/v1/${p.name}/media?maxWidthPx=900&skipHttpRedirect=true`);if(/^https:\/\//.test(m.photoUri||''))photos.push({u:m.photoUri,by:p.authorAttributions?.[0]?.displayName||''})}catch{break}}
+ const photos=[];for(const p of(j.photos||[]).slice(0,4)){try{const m=await call(`https://places.googleapis.com/v1/${p.name}/media?maxWidthPx=900&skipHttpRedirect=true`,{kind:'photo'});if(/^https:\/\//.test(m.photoUri||''))photos.push({u:m.photoUri,by:p.authorAttributions?.[0]?.displayName||''})}catch{break}}
  const d={at:Date.now(),photos,reviews:rv,summary:j.reviewSummary?.text?.text||'',about:j.editorialSummary?.text||''};LS.put(k,d);return d}
