@@ -32,7 +32,7 @@ export function locate(force){if(locBusy&&!force)return locBusy;return locBusy=(
  if(!force&&loc.ll&&loc.src=='chrome'&&Date.now()-(loc.at||0)<CHROME_OK)return loc;
  if(!force){if(!loc.ll)loc.err=loc.err||'none';return loc}
  if(!window.deskWeb){loc.err='desk';return loc}
- try{const d=GP.parseReply(await window.deskWeb(GP.geoTask(),{turns:8,what:'拿位置'}));useChrome(d)}catch(e){loc.err=e.code=='chrome'?'chrome':'fail';llog({src:'chrome-fail',err:String(e.code||e.message).slice(0,60)})}
+ try{const C=GP.collector(),r=await window.deskWeb(GP.geoTask(),{turns:8,what:'拿位置',onResult:C.on});const d=C.result();useChrome(d.geo||d.geoErr?d:GP.parseReply(r))}catch(e){loc.err=e.code=='chrome'?'chrome':'fail';llog({src:'chrome-fail',err:String(e.code||e.message).slice(0,60)})}
  emit();return loc})().finally(()=>{setTimeout(()=>locBusy=null,3000)})}
 function useChrome(d){if(d?.geo){Object.assign(loc,{ll:d.geo.ll,acc:d.geo.acc,src:'chrome',name:'',at:Date.now(),err:''});llog({src:'chrome',acc:Math.round(d.geo.acc)});emit();return true}
  if(d&&d.geoErr){loc.err=d.geoErr=='1'?'denied':'fail';llog({src:'chrome-fail',err:d.geoErr})}return false}
@@ -129,8 +129,8 @@ function sortG(A){const k=sortBy,sc=p=>(p.g?.rating||0)*1+Math.min(1,Math.log10(
 const STEP={tabs_context_mcp:'打開 Chrome 分頁…',navigate:'打開 Google 地圖…',javascript_tool:'讀店家資料…',computer:'等網頁載入…',find:'找按鈕…',form_input:'填資料…',read_page:'看網頁…',get_page_text:'看網頁…'};
 async function gsearch(text,signal){/* text 可以是一個字串或好幾個 */if(!window.deskWeb)throw Object.assign(new Error('只能在桌面上用'),{code:'desk'});
  const ok=loc.ll&&(loc.src=='gps'||loc.src=='home'||loc.src=='chrome'&&Date.now()-(loc.at||0)<30*6e4);
- const qs=Array.isArray(text)?text:[text],r=await window.deskWeb(GP.multiTask(qs,ok?loc.ll:null),{turns:12+qs.length*8,signal,what:`找「${qs.join('、')}」`,onStep:k=>strip.say(STEP[k]||'在背後查 Google 地圖…','think')});
- const d=GP.parseReply(r);if(!d)throw new Error('讀不到 Google 地圖的結果');if(!ok)useChrome(d);
+ const qs=Array.isArray(text)?text:[text],C=GP.collector(),r=await window.deskWeb(GP.multiTask(qs,ok?loc.ll:null),{turns:12+qs.length*8,signal,what:`找「${qs.join('、')}」`,onResult:C.on,onStep:k=>strip.say(STEP[k]||'在背後查 Google 地圖…','think')});
+ let d=C.result();if(!d.items.length){const d2=GP.parseReply(r);if(d2?.items.length)d=d2}if(!d)throw new Error('讀不到 Google 地圖的結果');if(!ok)useChrome(d);
  return d.items.map(toEntry)}
 function paintG(p,back,s){const g=p.g,o=st(p),ev=evOf(p),dt=g.dt||{},busy=dtJobs.has('gd:'+key(p.n));
  const ph=[g.img,...(dt.photos||[])].filter(Boolean).filter((u,i,a)=>a.indexOf(u)==i).slice(0,3),R=(k,v)=>v?`<div class="gri"><b>${k}</b><span>${E(v)}</span></div>`:'';

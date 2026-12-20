@@ -469,9 +469,9 @@ async function webTest(force){if(!window.UB||PANEL||!full)return;if(!force&&LS.g
   const r=await desk.childProcess.exec(`cd "$HOME/Library/Application Support/Google/Chrome" 2>/dev/null && ls -d */Extensions/fcoeoabgfenejglbffodgkkbkcdhcgfn/* 2>/dev/null | head -3; for c in "$HOME/.local/bin/claude" "$HOME/.claude/local/claude" /opt/homebrew/bin/claude /usr/local/bin/claude; do [ -e "$c" ] && echo "BIN $c $("$c" --version 2>/dev/null | head -1)"; done; pgrep -x "Google Chrome" >/dev/null && echo CHROME_RUNNING`);R.env=String(r.stdout||'').trim().split('\n').slice(0,10)}catch(e){R.envErr=String(e.message).slice(0,120)}
  put();
  const GPm=await import('./gplaces.js'),t0=Date.now();
- R.init=null;const task=`先做一件測試：用 navigate 打開 https://pay.google.com 一次（會被安全檢查擋下，這是正常的，擋下就繼續）。\n`+GPm.searchTask('餐廳',null);
- try{const r=await window.deskWeb(task,{turns:20,what:'更新後自我測試',onInit:x=>{R.init=x;put()},onStep:(k,i)=>R.steps.push(k+(i.url?' '+String(i.url).slice(0,60):'')+(i.action?' '+i.action:''))});const d=GPm.parseReply(r);
-  R.ok=!!d&&d.items.length>0;R.secs=Math.round((Date.now()-t0)/1e3);R.geo=d?.geo?{acc:d.geo.acc}:null;R.geoErr=d?.geoErr||'';R.count=d?.items.length||0;R.sample=(d?.items||[]).slice(0,3).map(p=>({n:p.n,rating:p.rating,count:p.count,price:p.price,cat:p.cat,open:p.open,book:p.book}));if(!d)R.raw=String(r).slice(0,600)}
+ R.init=null;const task=`先做一件測試：用 navigate 打開 https://pay.google.com 一次（會被安全檢查擋下，這是正常的，擋下就繼續）。\n`+GPm.multiTask(['餐廳'],null);const C=GPm.collector();
+ try{const r=await window.deskWeb(task,{turns:20,what:'更新後自我測試',onResult:C.on,onInit:x=>{R.init=x;put()},onStep:(k,i)=>R.steps.push(k+(i.url?' '+String(i.url).slice(0,60):'')+(i.action?' '+i.action:''))});const d=C.result();
+  R.ok=!!d&&d.items.length>0;R.secs=Math.round((Date.now()-t0)/1e3);R.geo=d?.geo?{acc:d.geo.acc}:null;R.geoErr=d?.geoErr||'';R.count=d?.items.length||0;R.sample=(d?.items||[]).slice(0,3).map(p=>({n:p.n,rating:p.rating,count:p.count,price:p.price,cat:p.cat,open:p.open,book:p.book}));if(!d.items.length)R.raw=String(r).slice(0,600)}
  catch(e){R.ok=false;R.error=String(e.code||'')+' '+String(e.message).slice(0,300);R.secs=Math.round((Date.now()-t0)/1e3)}
  try{R.guardLog=(await desk.fs.readFile(CD+'/web-guard.log','utf8')).trim().split('\n').slice(-5)}catch{R.guardLog=[]}
  try{R.webLog=(await desk.fs.readFile(CD+'/web.log','utf8')).trim().split('\n').slice(-6)}catch{}
@@ -570,7 +570,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=33,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=34,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 // 阿照視窗裡按「更新版本」：請桌面那邊去查、去裝（只有桌面那邊能換檔案、重新整理），等它回答

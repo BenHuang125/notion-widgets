@@ -15,7 +15,7 @@ const KIND=[[/咖啡/,'cafe'],[/早午餐|早餐/,'breakfast'],[/飲料|手搖|�
 // 書桌上的分類（一次找所有種類後自動分好）
 const BUCKET=[[/義|意大利|披薩|pizza|pasta/i,'義式'],[/日本|日式|壽司|拉麵|居酒屋|丼|燒鳥|割烹/,'日式'],[/韓/,'韓式'],[/泰|越南|南洋|印度|馬來|新加坡|印尼/,'南洋異國'],[/美式|漢堡|西式|法式|法國|西班牙|牛排|餐酒館|bistro|墨西哥|德/i,'西式'],
  [/早午餐|早餐|鬆餅/,'早午餐'],[/咖啡|甜點|蛋糕|冰|烘焙|麵包|茶館|下午茶/,'咖啡甜點'],[/火鍋|燒肉|燒烤|鍋/,'火鍋燒肉'],[/酒吧|酒館|bar/i,'酒吧'],[/小吃|小菜|麵店|便當|滷|夜市|臭豆腐|蚵仔/,'小吃'],[/中|台|川|粵|港|上海|江浙|湘|素食|海鮮|飯館|餐館/,'中式台菜']];
-export const bucketOf=(cat,n='')=>(BUCKET.find(([r])=>r.test(cat||''))||BUCKET.find(([r])=>r.test(n||''))||[0,'其他'])[1];
+export const bucketOf=(cat,n='')=>(BUCKET.find(([r])=>r.test(cat||''))||BUCKET.find(([r])=>r.test(n||''))||[0,/餐/.test(cat||'')?'餐廳':'其他'])[1];
 export const kindOfCat=s=>(KIND.find(([r])=>r.test(s||''))||[0,'pin'])[1];
 const num=s=>+String(s).replace(/[,，]/g,'');
 // 一張卡片的幾行字 → 一筆店家
@@ -36,6 +36,15 @@ export function parseReply(t){const s=String(t||'');const i=s.indexOf('{'),j=s.l
  let items=o.items;if(typeof items=='string')try{items=JSON.parse(items)}catch{items=[]}let geo=o.geo;if(typeof geo=='string')try{geo=JSON.parse(geo)}catch{geo=null}
  const L=(Array.isArray(items)?items:[]).map(parseCard).filter(Boolean),seen=new Set();
  return{geo:geo&&isFinite(geo.lat)&&isFinite(geo.lng)?{ll:[+geo.lng,+geo.lat],acc:+geo.acc||50}:null,geoErr:geo&&geo.err!=null?String(geo.err):'',items:L.filter(p=>{const k=p.n+p.ll.join();if(seen.has(k))return false;seen.add(k);return true})}}
+
+// 從工具的原始回傳拿資料（不靠阿照轉述）：javascript_tool 的回傳是 JSON，後面可能接「Tab Context」等說明
+const SQ=s=>String(s||'').replace(/\s+/g,'').replace(/;+$/,'');
+export function rawJSON(out){const s=String(out||'');const k=s.search(/\n\s*\n\s*Tab Context|\nTab Context/);const body=(k>0?s.slice(0,k):s).trim();try{return JSON.parse(body)}catch{}
+ const i=body.search(/[\[{]/);if(i<0)return null;const open=body[i],close=open=='['?']':'}';const j=body.lastIndexOf(close);try{return JSON.parse(body.slice(i,j+1))}catch{return null}}
+export function collector(){const st={geo:null,geoErr:'',raw:[]};return{st,
+ on(name,input,out,err){if(name!='javascript_tool'||err)return;const t=SQ(input.text);const v=rawJSON(out);if(t==SQ(GEO)&&v){if(isFinite(v.lat)&&isFinite(v.lng))st.geo={ll:[+v.lng,+v.lat],acc:+v.acc||50};else if(v.err!=null)st.geoErr=String(v.err)}
+  if(t==SQ(LIST)&&Array.isArray(v))st.raw.push(...v)},
+ result(){const seen=new Set();const items=st.raw.map(parseCard).filter(Boolean).filter(p=>{const k=p.n+p.ll.join();if(seen.has(k))return false;seen.add(k);return true});return{geo:st.geo,geoErr:st.geoErr,items}}}}
 // 給阿照的固定步驟（只用瀏覽器工具）
 const fence=s=>'\n```js\n'+s+'\n```\n';
 export function searchTask(q,ll){return`你現在只能用瀏覽器工具，照下面的步驟做，不要做別的事，不要點任何按鈕：
@@ -52,7 +61,7 @@ export function multiTask(qs,ll){const nav=q=>ll?searchUrl(q,ll):`${PLACE}/searc
 ${ll?'2. （不用拿位置）':`2. 用 navigate 打開 https://www.google.com/maps?hl=zh-TW ，用 javascript_tool 一字不改地執行：${fence(GEO)}   結果叫 GEO。GEO 有 lat、lng 就把下面網址裡的 {lat}、{lng} 換成數字；GEO 是 err 就把網址裡的「/@{lat},{lng},15z」整段拿掉。`}
 3. 下面每一個網址都照做一次：用 navigate 打開 → 用 computer 的 wait 等 3 秒 → 用 javascript_tool 一字不改地執行${fence(SCROLL)}→ 等 2 秒 → 用 javascript_tool 一字不改地執行${fence(LIST)}   把結果收起來（空的就再等 3 秒重跑一次 LIST）。
 ${qs.map((q,i)=>`   網址 ${i+1}：${nav(q)}`).join('\n')}
-4. 最後只回一行 JSON，不要任何其他字：{"geo":GEO,"items":[每個網址的 LIST 結果全部接在一起]}。GEO 原樣貼上（是 err 也照貼；沒做就寫 null）；items 原樣貼上，不要刪改、不要翻譯。`}
+4. 全部做完後只回兩個字：好了。（結果我會直接從工具拿，你不用貼出來。）`}
 // 一間店的細節：打開店家頁，讀文字、拿照片，整理成書桌要的格式（評論重點用自己的話寫）
 export function detailTask(p){return`你現在只能用瀏覽器工具，照步驟做，不要點訂位、不要填任何東西：
 1. 用 tabs_context_mcp（createIfEmpty: true）拿分頁，用 navigate 打開：${p.url}?hl=zh-TW

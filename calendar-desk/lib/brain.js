@@ -49,15 +49,17 @@ export async function ask(prompt,{kit='web',rule='',model='',turns=30,idle=18000
 const osa=s=>proc('/usr/bin/osascript',['-e',s],{idle:8000}).then(r=>String(r.out).trim()).catch(()=>'');
 const frontApp=()=>osa('tell application "System Events" to get name of first application process whose frontmost is true');
 const hideChrome=()=>osa('tell application "System Events" to if exists application process "Google Chrome" then set visible of application process "Google Chrome" to false');
-export async function web(prompt,{cwd,model='sonnet',turns=25,idle=150000,max=240000,read='',onStep,onInit,onText,signal}={}){
+export async function web(prompt,{cwd,model='sonnet',turns=25,idle=150000,max=240000,read='',onStep,onInit,onText,onResult,signal}={}){
  await find();const before=await frontApp(),keep=/Google Chrome/.test(before);
  try{await proc('/usr/bin/open',['-g','-j','-a','Google Chrome'],{idle:15000})}catch{}
  let tick=null;if(!keep){hideChrome();tick=setInterval(hideChrome,2000)}
- let last=null,text='',used=0;
+ let last=null,text='',used=0;const calls={};
  const args=['-p','--output-format','stream-json','--verbose','--tools',read?'Read':'','--chrome','--allowedTools',read?`mcp__claude-in-chrome,Read(/${read})`:'mcp__claude-in-chrome','--strict-mcp-config','--mcp-config','{"mcpServers":{}}','--setting-sources','project','--settings',HOOKS(cwd),'--disable-slash-commands','--no-session-persistence','--permission-mode','dontAsk','--max-turns',String(turns),'--model',model];
  let r;try{r=await claude(args,{input:prompt,cwd,idle,max,signal,onLine:m=>{
   if(m.type=='system'&&m.subtype=='init')onInit?.({tools:(m.tools||[]).filter(x=>/chrome/i.test(x)),mcp:m.mcp_servers||[],version:m.claude_code_version,perm:m.permissionMode});
-  if(m.type=='assistant')for(const b of m.message?.content||[]){if(b.type=='tool_use'){used++;onStep?.(b.name.replace('mcp__claude-in-chrome__',''),b.input||{})}if(b.type=='text'){text=b.text;onText?.(b.text)}}
+  if(m.type=='assistant')for(const b of m.message?.content||[]){if(b.type=='tool_use'){used++;calls[b.id]={name:b.name.replace('mcp__claude-in-chrome__',''),input:b.input||{}};onStep?.(calls[b.id].name,b.input||{})}if(b.type=='text'){text=b.text;onText?.(b.text)}}
+  // 工具真正回傳的內容（例如讀店家清單的結果）直接交出去，不經過阿照轉述，資料不會被改到
+  if(m.type=='user')for(const b of m.message?.content||[])if(b.type=='tool_result'&&calls[b.tool_use_id]){const c=calls[b.tool_use_id],out=Array.isArray(b.content)?b.content.filter(x=>x.type=='text').map(x=>x.text).join('\n'):String(b.content||'');onResult?.(c.name,c.input,out,!!b.is_error)}
   if(m.type=='result')last=m}})}finally{if(tick){clearInterval(tick);setTimeout(hideChrome,1500)}}
  if(!last)throw E(/log ?in|auth/i.test(r.out+r.err)?'login':'failed',(r.err||r.out).trim().slice(0,200));
  if(last.is_error||last.subtype!='success'){const s=String(last.result||last.subtype||'');throw E(/not logged in|login|authenticat/i.test(s)?'login':/limit/i.test(s)?'limit':last.subtype=='error_max_turns'?'too_long':/not connected|no browsers|extension/i.test(s)?'chrome':'failed',s.slice(0,200))}
