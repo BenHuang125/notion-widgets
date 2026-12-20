@@ -4,6 +4,7 @@ import {Zhao,pose,mood,face,faceReady} from './zhao.js';
 import {pages,open,shut,fill,spin,cur as page,head,roll,ic,I} from './panel.js';
 import * as MapWin from './map.js';
 import * as Agent from './agent.js';
+import {rich as richHTML} from './rich.js';
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const {parse,iso,day,add,p2}=Desk,{folder,png,SYM,TINT}=Art,W='日一二三四五六';
 let today=iso(new Date()),cur=today.slice(0,7),ev=new Map(),G={m:{},y:{}},hasG=false,fo={};
@@ -374,15 +375,15 @@ const tapPet=async()=>{if(window.UB&&full&&!PANEL){if(page)shut();if(await float
  p.onpointerup=()=>{if(!d)return;d=null;clearTimeout(holdT);p.classList.remove('drag');
   if(moved){// 甩：用最後一小段的速度往前滑一點
    const a=trail[0],b=trail.at(-1);if(a&&b&&b[2]-a[2]>0){const[r,k]=S(),dt=b[2]-a[2],vx=(b[0]-a[0])/dt,vy=(b[1]-a[1])/dt,sp=Math.hypot(vx,vy);if(sp>.6){const mx=window.UB?(innerWidth-r.left)/k-60:1280,my=window.UB?(innerHeight-r.top)/k-60:860;Zhao.drag(Math.max(50,Math.min(mx,b[0]+vx*160)),Math.max(80,Math.min(my,b[1]+vy*160)))}}
-   Zhao.drop();Zhao.feel('idle');if(++pat%3==0)Zhao.say(['好，我待這邊。','這裡視野不錯。','搬家完成。'][(pat/3|0)%3],0,2600);return}
+   Zhao.drop();Zhao.feel('idle');if(++pat%3==0)Zhao.say(['好，我待這邊。','這裡視野不錯。','搬家完成。'][(pat/3|0)%3],{low:1,ms:2600});return}
   if(loved)return;const t=performance.now();if(t-lastTap<380&&window.UB&&full&&!PANEL){lastTap=0;openFloat('','chat');return}lastTap=t;quick();tapPet()};
- p.onclick=e=>{if(e.detail===0)tapPet()}}$('pet').onpointerenter=()=>{Zhao.hold(true);if(!page&&++pat%5==0)Zhao.say(['欸，會癢。','別戳，我在看東西。','有事直接按下去。'][(pat/5|0)%3],0,3000)};$('pet').onpointerleave=()=>Zhao.hold(false);
+ p.onclick=e=>{if(e.detail===0)tapPet()}}$('pet').onpointerenter=()=>{Zhao.hold(true);if(!page&&++pat%5==0)Zhao.say(['欸，會癢。','別戳，我在看東西。','有事直接按下去。'][(pat/5|0)%3],{low:1,ms:3000})};$('pet').onpointerleave=()=>Zhao.hold(false);
 $('fit').addEventListener('pointermove',e=>{pm=e;if(!pmq){pmq=1;requestAnimationFrame(pmove)}});
 // 滑鼠每動一下只在下一格畫面處理一次；亮光用「移動」一層，不重畫玻璃
 let pm=null,pmq=0,lastG=null;function pmove(){pmq=0;const e=pm;if(!e)return;const r=$('s').getBoundingClientRect();Zhao.look((e.clientX-r.left)/r.width*1330,(e.clientY-r.top)/r.width*1330);const g=e.target.closest?.('.g');if(lastG&&lastG!=g)lastG.querySelector(':scope>.lit>i').style.transform='translate3d(-999px,-999px,0)';lastG=g;if(g){const q=g.getBoundingClientRect(),k=g.offsetWidth/q.width||1;g.querySelector(':scope>.lit>i').style.transform=`translate3d(${(e.clientX-q.left)*k}px,${(e.clientY-q.top)*k}px,0)`}}
 document.querySelectorAll('.g').forEach(g=>{const l=document.createElement('span');l.className='lit';l.innerHTML='<i></i>';const o=document.createElement('span');o.className='orb';o.innerHTML='<b></b>';g.prepend(l);g.append(o);const sz=()=>o.style.setProperty('--d',Math.ceil(Math.hypot(g.offsetWidth,g.offsetHeight))+4+'px');sz();new ResizeObserver(sz).observe(g)});
 // 偶爾冒一句，只講真的有的事；同一件一天只講一次
-let pat=0;const told1=new Set();function chatter(){if(PANEL||document.hidden||page||!ready)return;const n=add(today,1),old=all().filter(x=>x.kind=='todo'&&!x.done&&x.date&&x.date<today),tm=on(n).filter(x=>x.time)[0],L=[old.length&&['old',`有 ${old.length} 件提醒過期了。要改天還是算了？`,['看一下',()=>openFloat('','plan')]],tm&&['tm'+tm.id,`明天 ${tm.time} ${tm.title}。要先查點資料嗎？`,['好啊',()=>openFloat('','web')]],nums[0]>150&&['bin',`垃圾桶 ${nums[0]} 個了。我看著很癢。`,['清一清',()=>openFloat('','clear')]],!on(today).length&&['free','今天沒排事情。難得。']].filter(x=>x&&!told1.has(today+x[0]))[0];if(L){told1.add(today+L[0]);Zhao.say(L[1],L[2],12000)}}
+let pat=0;const told1=new Set();function chatter(){if(PANEL||document.hidden||page||!ready)return;const n=add(today,1),old=all().filter(x=>x.kind=='todo'&&!x.done&&x.date&&x.date<today),tm=on(n).filter(x=>x.time)[0],L=[old.length&&['old',`有 ${old.length} 件提醒過期了。要改天還是算了？`,['看一下',()=>openFloat('','plan')]],tm&&['tm'+tm.id,`明天 ${tm.time} ${tm.title}。要先查點資料嗎？`,['好啊',()=>openFloat('','web')]],nums[0]>150&&['bin',`垃圾桶 ${nums[0]} 個了。我看著很癢。`,['清一清',()=>openFloat('','clear')]],!on(today).length&&['free','今天沒排事情。難得。']].filter(x=>x&&!told1.has(today+x[0]))[0];if(L){told1.add(today+L[0]);Zhao.say(L[1],{btns:L[2]?[[L[2][0],L[2][1],1]]:[],low:1,ms:12000})}}
 setTimeout(chatter,9000);setInterval(chatter,15*6e4);Zhao.start($('ink'),$('pet'),$('say'));
 // ---------- Mac App：圖示、選單列、提醒 ----------
 const icon=(px,tpl)=>{const c=document.createElement('canvas');c.width=c.height=px;const g=c.getContext('2d'),u=px/256,d=String(new Date().getDate());g.scale(u,u);g.textAlign='center';if(tpl){g.lineWidth=20;g.beginPath();g.roundRect(26,30,204,200,34);g.stroke();g.fillRect(26,30,204,52);g.font='700 118px -apple-system,Arial';g.fillText(d,128,200)}else{const G=g.createLinearGradient(14,14,242,242);G.addColorStop(0,'#7d9bf4');G.addColorStop(.45,'#a583ea');G.addColorStop(.75,'#ec86b8');G.addColorStop(1,'#ff9a6a');g.fillStyle=G;g.beginPath();g.roundRect(14,14,228,228,54);g.fill();g.fillStyle='#ffffffeb';g.beginPath();g.roundRect(44,52,168,158,30);g.fill();g.fillStyle='#2a2140';g.font='600 104px -apple-system,Arial';g.fillText(d,128,168)}return c.toDataURL('image/png')};
@@ -533,10 +534,14 @@ function card(){const w=document.createElement('div');w.className='work';w.inner
   // 等待上限：安靜超過 20 秒就每 15 秒看一次大腦還活著沒；死了→直接說；活著但 5 分鐘完全沒動靜→停下來給按鈕，不再無限等
   if(qq>20000&&s%15==0&&!c.chk){c.chk=1;brain.alive().then(a=>{c.chk=0;if(cur1===c&&!a)fin(c,'',true)})}
   if(qq>300000&&cur1===c)fin(c,'',true,false,'大腦超過 5 分鐘完全沒有回應，我先停下來，不讓你一直等。按「重新開始」再說一次；如果又這樣，把這段拍給我。')},1000);return c}
-function stepLine(c,txt,id){const li=document.createElement('li');li.textContent=txt;c.ol.append(li);if(id)c.tools.set(id,li);c.w.querySelector('b').textContent=txt.replace(/…$/,'')+'…';$('talk').scrollTop=1e6;saveTalk();return li}
+function stepLine(c,txt,id){const li=document.createElement('li');li.textContent=txt;c.ol.append(li);if(id)c.tools.set(id,li);c.w.querySelector('b').textContent=txt.replace(/…$/,'')+'…';$('talk').scrollTop=1e6;saveTalk();workBub(c);return li}
+// 聊天沒打開時：阿照旁邊的框列出正在做的步驟（做完打勾），可以按停下來
+function workBub(c){if(PANEL||page=='chat'||!c)return;const L=[...c.ol.children].filter(li=>li.className!='say').slice(-4).map(li=>({t:li.textContent,s:li.className=='ok'?'d':li.className=='bad'?'x':'r'}));if(!L.length)return;const s=Math.round((Date.now()-c.t0)/1000);
+ Zhao.say('',{title:'正在處理',steps:L,secs:s<60?`${s} 秒`:`${s/60|0} 分`,btns:[['停下來',()=>brain.interrupt()]]})}
 // 大腦回答開頭可以帶一個心情標記〔開心〕〔抱歉〕〔驚訝〕〔愛心〕〔思考〕，阿照照著做表情；畫面上不顯示
 const MOOD=/^\s*〔(開心|抱歉|驚訝|愛心|思考)〕\s*/,MOODS={開心:'yay',抱歉:'sorry',驚訝:'alert',愛心:'love',思考:'think'};
-const show=(p,t)=>{const v=t.replace(MOOD,'').replace(BTN,'').replace(/\[\[[^\]]*$/,'').trim();p.hidden=!v;p.textContent=v};
+const clean=t=>String(t||'').replace(MOOD,'').replace(BTN,'').replace(/\[\[[^\]]*$/,'').trim();
+const show=(p,t)=>{const v=clean(t);p.hidden=!v;p.innerHTML=richHTML(v);p.classList.add('rich')};
 function buttons(p,t){const L=[...t.matchAll(BTN)].map(m=>({l:m[1].trim(),s:(m[2]||m[1]).trim()})).slice(0,5);if(!L.length)return;const row=document.createElement('div');row.className='qbs';
  row.innerHTML=L.map(b=>`<button type="button" class="qb" data-send="${E(b.s)}">${E(b.l)}</button>`).join('');p.after(row)}
 // 阿照做事時鏡片顯示的圖示：查資料、整理檔案、行程…
@@ -549,7 +554,7 @@ function onBrain(m,pos){bPos={...bPos,at:pos};if(m.type=='ask'){LS.put('bPos',bP
  if(m.type=='assistant')for(const b of m.message?.content||[]){if(b.type=='tool_use'){const i=b.input||{},n=b.name,h=(n=='Task'||n=='Agent')&&HELPER[i.subagent_type];
    const t=h?`請${h}：${String(i.description||'').slice(0,40)}`:(m.parent_tool_use_id?'小幫手 · ':'')+(n=='Bash'&&i.description?String(i.description).slice(0,46):(STEP[n]||'處理中')+(n=='WebSearch'&&i.query?'：'+String(i.query).slice(0,40):n=='WebFetch'&&i.url?'：'+host(i.url):''));
    if(c.text.trim()&&!m.parent_tool_use_id){const note=c.text.replace(BTN,'').trim();if(note){const li=stepLine(c,note);li.className='say'}c.text='';c.p.hidden=true}stepLine(c,t,b.id);if(!m.parent_tool_use_id)Zhao.feel('work',{icon:workIcon(n,i)})}}
- if(m.type=='user')for(const b of m.message?.content||[])if(b.type=='tool_result'){const li=c.tools.get(b.tool_use_id);if(li)li.className=b.is_error?'bad':'ok'}
+ if(m.type=='user'){for(const b of m.message?.content||[])if(b.type=='tool_result'){const li=c.tools.get(b.tool_use_id);if(li)li.className=b.is_error?'bad':'ok'}workBub(c)}
  if(m.type=='result'){const err=m.is_error||m.subtype!='success';fin(c,err?String(m.result||m.subtype||''):String(m.result||c.text),false,err)}}
 function fin(c,text,died,err,why){clearInterval(c.tick);cur1=null;const t0=pendT.shift();LS.put('bBusy',pendT.length?1:0);const s=Math.round((Date.now()-c.t0)/1000);
  c.w.classList.add('done');c.w.querySelector('b').textContent=died?'大腦中斷了':err?'沒有完成':'完成';c.w.querySelector('i').className=died||err?'x':'v';c.w.querySelector('em').textContent=`${s} 秒`;
@@ -557,7 +562,8 @@ function fin(c,text,died,err,why){clearInterval(c.tick);cur1=null;const t0=pendT
  else if(err){c.p.hidden=false;c.p.textContent=/limit/i.test(text)?'用量暫時到上限了，晚點再試。':/log ?in|auth/i.test(text)?'大腦需要重新登入一次。':/interrupt|abort|cancel/i.test(text)?'好，停下來了。':'這件沒做完：'+text.slice(0,140)}
  if(!c.ol.children.length)c.w.remove();$('talk').append(c.p);
  if(!died&&!err){show(c.p,text||'好了。');buttons(c.p,text)}$('talk').scrollTop=1e6;{const mk=String(text||'').match(MOOD);if(died||err)Zhao.feel('sorry');else Zhao.feel(mk?MOODS[mk[1]]:'yay')}
- if(page!='chat'&&!died)Zhao.say((c.p.textContent||'好了。').slice(0,90),'happy',9000);busy=pendT.length>0;$('ts').textContent=busy?'停止':'送出';writeState();saveTalk()}
+ if(page!='chat'&&!died){Zhao.hush();const L=[...String(text||'').matchAll(BTN)].map(m=>[m[1].trim(),(m[2]||m[1]).trim()]).slice(0,3);
+  Zhao.say(clean(text)||(err?c.p.textContent:'好了。'),{mood:err?'sorry':'happy',btns:L.map(([l,s],i)=>[l,()=>{say(l,'me');brainChat(s,say(''))},i==0]),more:()=>talk()})}busy=pendT.length>0;$('ts').textContent=busy?'停止':'送出';writeState();saveTalk()}
 // 地圖上跟阿照說的話、阿照在地圖上做的事（桌面寫在 maplog.jsonl）：放進聊天紀錄，也讓大腦知道
 let mapCtx=[];async function pullMap(){if(!PANEL)return;const f=CDA_()+'/maplog.jsonl';let t='';try{t=await desk.fs.readFile(f,'utf8')}catch{return}let at=+LS.get('mlPos')||0;if(at>t.length)at=0;const L=t.slice(at).split('\n').filter(Boolean);LS.put('mlPos',t.length);
  for(const l of L){try{const m=JSON.parse(l);say('地圖｜'+m.text,m.who=='me'?'me':'did');mapCtx.push((m.who=='me'?'Ben 在地圖上說：':'你在地圖上：')+m.text)}catch{}}mapCtx=mapCtx.slice(-12);if(L.length)saveTalk()}
@@ -580,7 +586,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=38,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=39,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 // 阿照視窗裡按「更新版本」：請桌面那邊去查、去裝（只有桌面那邊能換檔案、重新整理），等它回答
@@ -595,8 +601,8 @@ let idleOn=false;async function watchIdle(){if(idleOn||!window.UB||PANEL||!full)
     else if(st!='sleep'){wait=20000;greet(false)}}}catch{wait=60000}setTimeout(loop,wait)};loop()}
 function greet(woke){const d=new Date(),h=d.getHours(),k=iso(d);
  if(h>=5&&h<11&&LS.get('morning')!=k){LS.put('morning',k);Zhao.q.vy-=4;Zhao.say(`早安！今天 ${on(today).length?'有 '+on(today).length+' 件事':'行程是空的'}，需要就叫我。`,0,8000);return}
- if((h>=23||h<4)&&LS.get('night')!=k){LS.put('night',k);Zhao.feel('sleep');setTimeout(()=>Zhao.state()=='sleep'&&Zhao.feel('idle'),2500);Zhao.say('很晚了，早點休息吧。',0,7000);return}
- if(woke)Zhao.say(['回來啦。','我剛剛差點睡著。','歡迎回來。'][Math.random()*3|0],0,3500);
+ if((h>=23||h<4)&&LS.get('night')!=k){LS.put('night',k);Zhao.feel('sleep');setTimeout(()=>Zhao.state()=='sleep'&&Zhao.feel('idle'),2500);Zhao.say('很晚了，早點休息吧。',{low:1,ms:7000});return}
+ if(woke)Zhao.say(['回來啦。','我剛剛差點睡著。','歡迎回來。'][Math.random()*3|0],{low:1,ms:3500});
  if(nums[1]>=40&&!LS.get('dlNag'+k)){LS.put('dlNag'+k,1);Zhao.feel('sorry',{ms:2500});Zhao.say(`下載資料夾有 ${nums[1]} 個檔案了，要我幫你清一清嗎？`,['好',()=>openFloat('','clear')],12000)}}
 async function askDesk(what){const id='u'+Date.now()+(Math.random()*1e4|0),CDA=wsAbs.replace('/brain','');await desk.fs.appendFile(CDA+'/inbox.jsonl',JSON.stringify({do:what,id})+'\n','utf8');
  for(let i=0;i<120;i++){await new Promise(r=>setTimeout(r,500));try{const t=await desk.fs.readFile(CDA+'/answers/'+id,'utf8');desk.fs.rm(CDA+'/answers/'+id,{force:true}).catch(()=>{});return t}catch{}}return'桌面那邊沒有回應，等一下再試。'}
@@ -607,7 +613,7 @@ async function checkUpd(manual,now,force){if(PANEL)return manual?askDesk('update
 setInterval(()=>{if(!PANEL&&updPend&&idle()){const[b,v]=updPend;updPend=null;applyUpd(b,v)}},20000);
 async function applyUpd(base,v){try{Zhao.say(`有新版本，我更新一下，幾秒就好。`,'think',6000);say(`有新版本（第 ${v.v} 版），正在更新，幾秒就好…`,'did');saveTalk();await new Promise(r=>setTimeout(r,500));await desk.childProcess.exec(`"${wsAbs}/bin/desk" backup`).catch(()=>{});await mac.uebUpdate(base,v.files);LS.put('justUpd',{v:v.v,notes:String(v.notes||'').slice(0,200)});diag('upd',{ok:v.v});setTimeout(()=>location.reload(),800)}catch(e){Zhao.say('更新沒成功，先用現在這版，等一下我再試。','sorry',6000);say('更新沒成功（'+String(e.message||e).slice(0,80)+'），先用現在這版，15 分鐘後我再試一次。','did');diag('upd',{e:String(e.message||e).slice(0,120)})}}
 // 更新完：說一聲；Ben 自己叫阿照改過的地方（my-changes.md）在新版上重新套用
-async function afterUpdate(){const u=LS.get('justUpd');if(!u)return;LS.put('justUpd',null);Zhao.say(`更新好了（第 ${u.v} 版）：${u.notes.split('：')[0]}`,'happy',9000);say(`更新好了，現在是第 ${u.v} 版。這次改了：${u.notes}`,'did');saveTalk();
+async function afterUpdate(){const u=LS.get('justUpd');if(!u)return;LS.put('justUpd',null);Zhao.say(`更新好了，現在是第 ${u.v} 版。`,{mood:'happy',btns:[['看改了什麼',()=>talk(),1]]});say(`更新好了，現在是第 ${u.v} 版。這次改了：${String(u.notes).replace(/^v\d+[：:]\s*/,'')}`,'did');saveTalk();
  try{const m=await desk.fs.readFile(WS+'/my-changes.md','utf8');if(!/\n[^#\s].*：/.test(m))return;
   await brain.agent('桌面工具剛更新成新版本，Ben 之前叫你改過的地方被新版蓋掉了。請照 my-changes.md 把每一項重新套用到新版程式上（新版已經有的就跳過），照工程師的規則做（先 desk backup，改完 reload）。不用問 Ben。最後用一句話說重新套用了哪些。',{cwd:wsAbs,onStep:()=>{}}).then(r=>Zhao.say(r.text.slice(0,140),'happy',9000))}catch(e){console.error(e)}}
 // ---------- 搬到桌面層（Übersicht）：永遠在其他視窗後面、可以點；畫面和功能跟這裡同一套 ----------

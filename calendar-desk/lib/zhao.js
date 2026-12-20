@@ -1,3 +1,4 @@
+import {rich,esc} from './rich.js';
 // 阿照：立體放大鏡助手。只管樣子、動作和泡泡，不管它會做什麼事。鏡片裡是會流動的魔法光，正在做什麼就浮出什麼符號。
 // Zhao.start(畫布,按鈕,對話框)；go(x,y)；home()；show(符號)；think(開關)；done()；say(話,[按鈕字,要做的事])；type(元素,話)；still(小畫布)
 const TAU=Math.PI*2,SZ=154,N=15,img=new Image();const got=fetch('img/lens.webp').then(r=>r.ok?r.blob():Promise.reject()).then(b=>{img.src=URL.createObjectURL(b)}).catch(()=>{img.src='img/lens.webp'});const COL=['#7d9bf4','#a583ea','#ec86b8','#ff9a6a','#ffc07a'],pick=()=>COL[Math.random()*COL.length|0],calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -92,12 +93,35 @@ function feel(st,o={}){const t=now(),was=q.st;q.st=st;q.lookX=null;const tn=TINT
   case'drag':q.face=FACE.drag;Zhao.show(STAR);q.fwant=1;break}
  if(st=='sleep')(function zz(){if(q.st!='sleep')return;fxAdd('z',2400);setTimeout(zz,1300)})();
  if(st=='think')(function qq(){if(q.st!='think')return;fxAdd('q',2600);setTimeout(qq,2700)})()}
-// 對話框：字像從鏡片裡放大出來，再縮回原本大小
-let bub,gone;const type=(el,t)=>{el.textContent='';el.setAttribute('aria-label',t);[...t].forEach((k,i)=>{if(k=='\n')return el.append('\n');const s=document.createElement('span');s.className='zc';s.setAttribute('aria-hidden','true');s.style.animationDelay=Math.min(i*26,1500)+'ms';s.textContent=k;el.append(s)})};
-const hush=()=>{clearTimeout(gone);bub&&bub.classList.remove('on')};
-export const Zhao={q,STAR,type,hush,H,feel,state:()=>q.st,drag(x,y){H.x=x;H.y=y;q.held=[x,y];q.out=null},drop(){q.held=null;try{localStorage.setItem('zhao',JSON.stringify(H))}catch{}},start(cv,hit,b){bub=b;const c=cv.getContext('2d');let last=0,res=0;q.mx=H.x;const next=()=>{if(!document.hidden)requestAnimationFrame(loop);else document.addEventListener('visibilitychange',()=>requestAnimationFrame(loop),{once:true})};const loop=t=>{if(!q.out&&!q.thinking&&!q.sp.length&&Math.abs(q.vx)+Math.abs(q.vy)<.6&&t-last<38)return next();const dt=Math.min(48,t-last||16);last=t;const s=Math.min(2,Math.max(1,(devicePixelRatio||1)*(cv.getBoundingClientRect().width/cv.offsetWidth||1)));if(s!==res){res=s;cv.width=cv.offsetWidth*s;cv.height=cv.offsetHeight*s}c.setTransform(s,0,0,s,0,0);c.clearRect(0,0,cv.offsetWidth,cv.offsetHeight);c.translate(-AREA[0],-AREA[1]);if(calm){const o=q.out||[H.x,H.y];q.x=o[0];q.y=o[1];draw(c,q.x,q.y,{sym:q.sym})}else tick(c,dt,t/1000);hit.style.transform=`translate(${q.x-46}px,${q.y-46}px)`;if(bub){const w=bub.offsetWidth,h=bub.offsetHeight,lf=q.x-w-34>8;bub.style.left=(lf?q.x-w-34:Math.min(1322-w,q.x+40))+'px';bub.style.top=Math.max(40,q.y-h-34)+'px';bub.style.transformOrigin=lf?'108% 92%':'-8% 92%'}next()};requestAnimationFrame(loop)},
+// 對話框：固定在阿照旁邊（不跟著他上下飄，被拖走才跟過去），整句一起淡入，內容一律排好版（rich.js）
+let bub,gone,anc=null,cur={pr:-1,kind:''};const type=(el,t)=>{el.textContent=t};
+const hush=()=>{clearTimeout(gone);if(bub){bub.classList.remove('on');cur={pr:-1,kind:''}}};
+function place(){if(!bub.classList.contains('on'))return;const w=bub.offsetWidth,h=bub.offsetHeight;
+ if(anc&&Math.hypot(q.x-anc.x,q.y-anc.y)<40&&anc.h==h&&anc.w==w)return;
+ const ax=anc&&Math.hypot(q.x-anc.x,q.y-anc.y)<40?anc.x:q.x,ay=anc&&Math.hypot(q.x-anc.x,q.y-anc.y)<40?anc.y:q.y;anc={x:ax,y:ay,w,h};
+ const lf=ax-w-30>8;bub.classList.toggle('rt',!lf);bub.style.left=(lf?ax-w-30:Math.min(1322-w,ax+46))+'px';bub.style.top=Math.max(12,ay+10-h)+'px'}
+const MOODOF={happy:'yay',good:'yay',think:'think',sorry:'sorry',love:'love',alert:'alert'};
+export const Zhao={q,STAR,type,hush,H,feel,state:()=>q.st,drag(x,y){H.x=x;H.y=y;q.held=[x,y];q.out=null},drop(){q.held=null;try{localStorage.setItem('zhao',JSON.stringify(H))}catch{}},start(cv,hit,b){bub=b;const c=cv.getContext('2d');let last=0,res=0;q.mx=H.x;const next=()=>{if(!document.hidden)requestAnimationFrame(loop);else document.addEventListener('visibilitychange',()=>requestAnimationFrame(loop),{once:true})};const loop=t=>{if(!q.out&&!q.thinking&&!q.sp.length&&Math.abs(q.vx)+Math.abs(q.vy)<.6&&t-last<38)return next();const dt=Math.min(48,t-last||16);last=t;const s=Math.min(2,Math.max(1,(devicePixelRatio||1)*(cv.getBoundingClientRect().width/cv.offsetWidth||1)));if(s!==res){res=s;cv.width=cv.offsetWidth*s;cv.height=cv.offsetHeight*s}c.setTransform(s,0,0,s,0,0);c.clearRect(0,0,cv.offsetWidth,cv.offsetHeight);c.translate(-AREA[0],-AREA[1]);if(calm){const o=q.out||[H.x,H.y];q.x=o[0];q.y=o[1];draw(c,q.x,q.y,{sym:q.sym})}else tick(c,dt,t/1000);hit.style.transform=`translate(${q.x-46}px,${q.y-46}px)`;if(bub)place();next()};requestAnimationFrame(loop)},
 look(x,y){q.mx=x;q.my=y},go(x,y){hush();q.held=null;if(!q.out){q.vy-=6;q.wave.push({t:0})}q.out=[x,y]},home(){q.held=null;q.out=null;this.show(STAR)},show(d){if(d==q.sym)return;q.old=q.sym;q.sym=d;q.mix=0},think(v){q.thinking=v},done(){q.thinking=false;q.vy-=5;q.vz+=.05;q.wave.push({t:0});spark(18,2)},hold(v){q.held=v&&!q.thinking?[q.x,q.y]:null;if(v)spark(7,1.3)},
-say(t,btn,ms=7000){if(q.out)return;clearTimeout(gone);const p=bub.querySelector('p'),b=bub.querySelector('button');type(p,t);b.hidden=!btn;if(btn){b.textContent=btn[0];b.onclick=()=>{hush();btn[1]()}}bub.classList.remove('on');bub.offsetWidth;bub.classList.add('on');gone=setTimeout(hush,ms)}};
+name:'阿照',
+// say(文字, 選項)；選項可以是：{mood,btns:[[字,動作,主要?]],ms,low,title,steps:[{t,s:'d|r|x'}],secs,more}
+// 為了舊的寫法：第二格是字串＝表情；是 [字,動作]＝一顆按鈕；第三格＝幾毫秒後收起來
+say(t,o,ms){if(q.out||!bub)return;if(typeof o=='string')o={mood:o};else if(Array.isArray(o))o={btns:[[o[0],o[1],1]]};else if(!o||typeof o!='object')o={};if(ms)o.ms=ms;
+ const pr=o.low?0:(o.btns?.length||o.steps)?2:1,on=bub.classList.contains('on');if(on&&cur.pr>pr)return;
+ if(o.mood&&o.mood!='idle'&&MOODOF[o.mood])feel(MOODOF[o.mood]);
+ const B=(o.btns||[]).slice(0,3),work=!!o.steps;
+ bub.innerHTML=`<div class="zh"><i class="${work?'w':''}"></i><b>${esc(this.name)}${o.title?' · '+esc(o.title):''}</b><span>${esc(o.secs||'剛剛')}</span>${work?'':'<button type="button" class="zx" aria-label="關掉">✕</button>'}</div>`+
+  (work?`<ul class="zs">${o.steps.slice(-4).map(s=>`<li class="${s.s||'r'}"><b>${s.s=='d'?'✓':s.s=='x'?'!':''}</b>${esc(s.t)}</li>`).join('')}</ul>`:`<div class="zt">${rich(t)}</div>`)+
+  `<div class="zo"></div><i class="tl"></i><i class="tl"></i>`;
+ const zo=bub.querySelector('.zo'),add=(l,f,k)=>{const b=document.createElement('button');b.type='button';b.className=k?'k':'';b.textContent=l;b.onclick=()=>{hush();f()};zo.append(b)};
+ B.forEach(([l,f,k],i)=>add(l,f,k??i==0));
+ bub.querySelector('.zx')?.addEventListener('click',hush);
+ cur={pr,kind:work?'work':'say'};clearTimeout(gone);
+ if(!(on&&work))anc=null;bub.classList.add('on');
+ // 太長：先給三行，「看全部」打開聊天
+ if(!work&&o.more){const zt=bub.querySelector('.zt');if(zt.scrollHeight>zt.clientHeight+4&&zo.children.length<3)add('看全部',o.more,!B.length)}
+ zo.hidden=!zo.children.length;
+ const life=o.ms||(work?0:B.length?60000:12000);if(life)gone=setTimeout(hush,life)}};
 // 大頭照：說話泡泡旁邊用
 setTimeout(()=>feel('idle'),50);
 export let face='';export const faceReady=(async()=>{await got;await img.decode().catch(()=>{});const c=document.createElement('canvas');c.width=c.height=132;const g=c.getContext('2d');draw(g,53,53,{size:148,time:1});return face=c.toDataURL('image/png')})();
