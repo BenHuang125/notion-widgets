@@ -140,7 +140,7 @@ const CMDS={open:a=>open(a[0]),snap:a=>browser().then(()=>snap(a[0]||'')),text:a
 let chain=Promise.resolve();
 const srv=net.createServer(c=>{let buf='';c.on('data',d=>{buf+=d;const i=buf.indexOf('\n');if(i<0)return;let q;try{q=JSON.parse(buf.slice(0,i))}catch{c.end('✗ 看不懂的指令\n');return}
  chain=chain.then(async()=>{last=Date.now();const f=CMDS[q.cmd];if(!f){c.end('✗ 沒有這個指令。可用：'+Object.keys(CMDS).join(' ')+'\n');return}
-  try{c.end(String(await f(q.args||[]))+'\n')}catch(e){c.end('✗ '+String(e.message||e).split('\n')[0].slice(0,300)+'\n')}})})});
+  try{c.end(String(await Promise.race([f(q.args||[]),new Promise((_,no)=>setTimeout(()=>no(new Error('這一步超過 75 秒沒完成（網頁可能卡住）')),75000))]))+'\n')}catch(e){c.end('✗ '+String(e.message||e).split('\n')[0].slice(0,300)+'\n')}})})});
 try{fs.unlinkSync(SOCK)}catch{}
 srv.listen(SOCK,()=>{try{fs.chmodSync(SOCK,0o600)}catch{}});
 // 十分鐘沒用就自己關掉（不佔記憶體）

@@ -15,6 +15,7 @@ if(!cmd){console.log(`用法（每個動作都會經過安全規則）：
   web sites / web forget 網站名 / web stop`);process.exit(0)}
 const send=()=>new Promise((ok,no)=>{const c=net.createConnection(SOCK);let out='';c.on('connect',()=>c.write(JSON.stringify({cmd,args})+'\n'));c.on('data',d=>out+=d);c.on('end',()=>ok(out));c.on('error',no)});
 const up=()=>new Promise(ok=>{const c=net.createConnection(SOCK);c.on('connect',()=>{c.end();ok(true)});c.on('error',()=>ok(false))});
+setTimeout(()=>{console.log('✗ 超過 100 秒沒有回應，網頁可能卡住了；可以 web stop 再重來，或換一個網站');process.exit(1)},100000).unref();
 let r;
 try{r=await send()}catch{
  const d=path.join(path.dirname(fileURLToPath(import.meta.url)),'webd.mjs');
