@@ -1,6 +1,6 @@
 {
- "v": 35,
- "notes": "地圖改用 Google 地點資料（1～2 秒、不開 Chrome）：照你說的地名找、自動分類、依評分排、篩選器（哪一天有開、時段、價位、星等、可訂位）、每天營業時間",
+ "v": 36,
+ "notes": "v36：地圖換成 Google 地圖（深紫色）、聊天室找地方不再被附近結果蓋掉、「改」可以換地方、店家照片和評論",
  "files": [
   "index.jsx",
   "lib/agent.js",
@@ -21,6 +21,7 @@
   "lib/brain/my-changes.md",
   "lib/float.jxa.js",
   "lib/forms.js",
+  "lib/gmap.js",
   "lib/gplaces.js",
   "lib/img/lens.webp",
   "lib/index.html",

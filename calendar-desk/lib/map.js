@@ -4,6 +4,7 @@ import * as mac from './mac.js';
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),I=p=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
 import * as GP from './gplaces.js';
 import * as PL from './places.js';
+import * as GM from './gmap.js';
 import {GLYPH,FAM,CAT,CHIPS,TILE,kindOf,color,light,fam,orb,chain,openNow} from './mapcat.js';
 // 圖示：阿照風格的小球（列表、分類按鈕用不帶尾巴的）
 const G15=(k,off)=>orb(k,off,false),LB=k=>CAT[k]?.[0]||'地點';
@@ -63,7 +64,7 @@ function listPane(back){
  $('msf').onsubmit=e=>{e.preventDefault();const q=$('msq').value.trim();if(q)go(q)};
  $('mct').onclick=e=>{const b=e.target.closest('[data-b]');if(b){bucket=b.dataset.b;renderG();return}if(e.target.closest('[data-saved]'))showList(saved.map(x=>({...x,t:x.t||{}})),'已儲存的地點')};
  $('mfb').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const k=b.dataset.f;if(k=='panel')return filterPanel();if(k=='open')F.open=!F.open;if(k=='day')F.date=F.date?'':isoDay(new Date());if(k=='r4')F.min=F.min?0:4;if(k=='book')F.book=!F.book;saveF();renderG()};
- $('mscope').onclick=e=>{if(e.target.closest('[data-me]'))goMe();if(e.target.closest('[data-scope]')){$('msq').focus();$('msq').select()}};
+ $('mscope').onclick=e=>{if(e.target.closest('[data-me]'))goMe();if(e.target.closest('[data-scope]'))reScope()};
  $('mft').onclick=e=>{if(e.target.closest('[data-more]'))more()};
  $('mpl').onclick=e=>{const k=e.target.closest('[data-book]'),r=e.target.closest('[data-rt]');if(k){e.stopPropagation();const p=list[k.dataset.book];place(p).then(()=>sec.book(p));return}if(r){e.stopPropagation();const p=list[r.dataset.rt];place(p).then(()=>route(p));return}const b=e.target.closest('[data-i]');if(b)place(list[b.dataset.i])};
  $('mpl').onpointerover=e=>{const b=e.target.closest('[data-i]');pins.forEach((m,i)=>m.getElement().classList.toggle('on',b?.dataset.i==i))};chrome();rows()}
@@ -128,15 +129,20 @@ function filterPanel(){cfClose();const d0=new Date(),days=[0,1,2,3,4,5,6].map(k=
   [['清除',()=>{G={...F0,price:[]};draw()}],[`看 ${n} 間`,()=>{F=G;saveF();cfClose();renderG()},1]]);
   $('mcf').classList.add('mfp');$('mcf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.closest('.ops'))return;const ds=b.dataset;
    if('d' in ds)G.date=ds.d;if('s' in ds)G.slot=ds.s;if('p' in ds){const r=PR[+ds.p][0];G.price=on(G.price,r)?G.price.filter(x=>x[0]!=r[0]):[...G.price,r]}if('m' in ds)G.min=+ds.m;if(ds.o=='book')G.book=!G.book;if(ds.o=='open')G.open=!G.open;if('r' in ds){sortBy=ds.r;LS.put('msort',sortBy)}draw()})};draw()}
+// 「改」：打一個新地方，用同一種東西（美食、咖啡…）重新找
+function reScope(){const what=(String(lastSearch||lastQ||'').match(/早午餐|美食|餐廳|咖啡廳?|甜點|飲料|酒吧|火鍋|燒肉|拉麵|小吃|宵夜|早餐|午餐|晚餐/)||['美食'])[0];
+ cfShow(`<h5>換個地方找${E(what)}</h5><input id="mscq" class="mscq" placeholder="例如：信義區、台中車站、西門町" autocomplete="off">`,[['取消',cfClose],['用這個地方找',()=>{const v=$('mscq').value.trim();if(!v)return $('mscq').focus();cfClose();go(v+' '+what)},1]]);
+ const i=$('mscq');i.focus();i.onkeydown=e=>{if(e.key=='Enter'&&!e.isComposing){e.preventDefault();const v=i.value.trim();if(v){cfClose();go(v+' '+what)}}}}
 function keepLast(q){LS.put('mlast',{at:Date.now(),q,scope,next:nextPage,items:allG.map(p=>p.g)})}
 async function gsearch(text){const r=await PL.search(text,{ll:loc.ll});scope=r.scope;nextPage=r.next;lastSearch=text;if(!r.named&&!loc.ll)scope='（還不知道你在哪，先用 Google 的預設範圍）';return r.items.map(toEntry)}
 async function more(){if(!nextPage)return;try{const r=await PL.search(lastSearch,{ll:loc.ll,page:nextPage});nextPage=r.next;const add=r.items.map(toEntry).filter(p=>!allG.some(x=>x.id==p.id));allG=[...allG,...add];renderG();keepLast(lastQ)}catch(e){toast(e)}}
 const toast=e=>strip.ask(0,'沒查到：'+String(e.message||e).slice(0,80),[['再試一次',()=>go(lastQ),1]]);
 // 一打開地圖：你附近吃的（30 分鐘內打開過就直接顯示上次的結果）
-export async function auto(force){if(!map)await load();if(!$('mpl'))listPane();
+let reqN=0,goBusy=0;
+export async function auto(force){if(goBusy)return;const my=++reqN;if(!map)await load();if(goBusy||my!=reqN)return;if(!$('mpl'))listPane();
  const c=LS.get('mlast');if(!force&&c?.items?.length&&Date.now()-c.at<30*6e4){lastQ=c.q;scope=c.scope||'';nextPage=c.next||'';lastSearch=c.q;if($('msq'))$('msq').value=c.q=='附近美食'?'':c.q;showG(c.items.map(toEntry));return}
  if(autoOn)return;autoOn=1;lastQ='附近美食';if(!loc.ll)await locate().catch(()=>{});rows('正在找…');
- try{const L=await gsearch('美食');showG(L);keepLast(lastQ)}catch(e){rows('');toast(e)}finally{autoOn=0}}
+ try{const L=await gsearch('美食');if(my!=reqN||goBusy)return;showG(L);keepLast(lastQ)}catch(e){rows('');toast(e)}finally{autoOn=0}}
 // 店家細節：都在同一份資料裡，點了馬上顯示（每天營業時間、電話、網站、能不能訂位）
 const WD=['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
 function paintG(p,back,s){const g=p.g,o=st(p),ev=evOf(p),today=WD[new Date().getDay()],R=(k,v,h)=>v?`<div class="gri"><b>${k}</b><span>${h||E(v)}</span></div>`:'';
@@ -144,11 +150,20 @@ function paintG(p,back,s){const g=p.g,o=st(p),ev=evOf(p),today=WD[new Date().get
  <p class="meta">${g.rating?`<b class="sr">★ ${g.rating.toFixed(1)}</b> <span>(${g.count.toLocaleString()} 則)</span>`:''}${g.price?` · ${E(g.price)}`:''}${g.cat?` · ${E(g.cat)}`:''}</p>
  <p class="meta">${o.known?`<span class="${o.open?'opn':'cls'}">${o.open?'營業中':'休息中'}</span>`:''}${p.d?` · ${near(p)}`:''}</p>${ev?`<p class="evl">📅 ${E(ev.when)} ${E(ev.title)}</p>`:''}
  <div class="acts g4">${g.book?`<button type="button" id="mbook" class="on">訂位</button>`:`<button type="button" id="mtrip" class="on">加進行程</button>`}<button type="button" id="mgo">路線</button><button type="button" id="mline">告訴朋友</button><button type="button" id="msv" class="${s?'sv':''}">${s?'已儲存':'儲存'}</button></div>
+ <div class="gx" id="mgx"></div>
  ${g.hours?.length?`<div class="ghrs">${g.hours.map(h=>{const[d,...r]=String(h).split(/[:：]\s*/);return`<b${d==today?' class="t"':''}>${E(d.replace('星期','週'))}</b><span${d==today?' class="t"':''}>${E(r.join(':'))}</span>`}).join('')}</div>`:''}
  ${R('地址',g.addr)}${R('電話',g.phone)}${g.site?R('網站',g.site,`<a href="${E(g.site)}" target="_blank" rel="noopener">${E(g.site.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'').slice(0,34))}</a>`):''}</div></div>`;
  $('mbk').onclick=()=>{sel=null;clearRoute();sec.stop();listPane(1);allG.length?renderG():rows()};$('mgo').onclick=()=>route(p);$('mline').onclick=()=>sec.tell(p);
- if($('mbook'))$('mbook').onclick=()=>sec.book(p);if($('mtrip'))$('mtrip').onclick=()=>sec.when(p,'trip');
+ if($('mbook'))$('mbook').onclick=()=>sec.book(p);if($('mtrip'))$('mtrip').onclick=()=>sec.when(p,'trip');gExtra(p);
  $('msv').onclick=()=>{saved=s?saved.filter(x=>x.id!=p.id):[...saved,{id:p.id,n:p.n,ll:p.ll,c:p.c,t:{},g:p.g}].slice(-60);LS.put('saved2',saved);drawMine();place(p,1)}}
+// 照片、評論（只有點開的那間才拿，一天內不重拿；試用金鑰拿不到，就不顯示這一塊）
+async function gExtra(p){const box=$('mgx');if(!box||!p.g?.id)return;box.innerHTML='<div class="gxl"><i></i><i></i><i></i></div>';let d;try{d=await PL.details(p.g.id)}catch{d=null}
+ if(sel!==p||!$('mgx'))return;if(!d||!(d.photos.length||d.reviews.length||d.summary)){box.remove();return}
+ box.innerHTML=`${d.photos.length?`<div class="gph">${d.photos.map((f,i)=>`<button type="button" data-ph="${i}" aria-label="看大圖"><img src="${E(f.u)}" alt="" loading="lazy"></button>`).join('')}</div>`:''}
+ ${d.summary?`<div class="gsum"><b>大家怎麼說</b><p>${E(d.summary)}</p><small>Google 評論摘要</small></div>`:''}
+ ${d.reviews.length?`<div class="grv">${d.reviews.map(r=>`<button type="button" class="rv"><span class="h"><b class="sr">${'★'.repeat(Math.round(r.stars))}</b> ${E(r.who)}<i>${E(r.when)}</i></span><span class="tx">${E(r.text)}</span></button>`).join('')}<small>評論來自 Google 地圖</small></div>`:''}`;
+ box.querySelectorAll('.rv').forEach(b=>b.onclick=()=>b.classList.toggle('full'));
+ box.querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>{const f=d.photos[+b.dataset.ph];cfShow(`<img class="gbig" src="${E(f.u)}" alt="">${f.by?`<small>照片：${E(f.by)}</small>`:''}`,[['關閉',cfClose,1]]);$('mcf').classList.add('mph')})}
 const BOOKSTEP={'':'在背後打開訂位頁',navigate:'打開店家的訂位頁',find:'找訂位按鈕',computer:'選日期、時間、人數',form_input:'填姓名、電話（只存在你的 Mac）',read_page:'確認填好的資料',get_page_text:'確認填好的資料',Read:'等你按「確認送出」'};
 function cfShow(html,btns){cfClose();const d=document.createElement('div');d.className='mcf';d.id='mcf';d.innerHTML=html+`<div class="ops">${btns.map(([t,,k],i)=>`<button type="button" data-i="${i}"${k?' class="k"':''}>${E(t)}</button>`).join('')}</div>`;d.querySelector('.ops').onclick=e=>{const b=e.target.closest('[data-i]');if(b)btns[+b.dataset.i][1]()};$('mc').append(d)}
 function cfClose(){$('mcf')?.remove()}
@@ -250,9 +265,10 @@ search=找店名或地址或「地區＋種類」；near=找附近某一類；op
 // ---------- 一條龍：找 → 打開最符合的那間 → 位置資料先出來 → 評論自動補上 ----------
 const WORDS=[[/早餐|早午餐/,'breakfast'],[/咖啡|cafe/i,'cafe'],[/手搖|飲料|珍奶|奶茶/,'tea'],[/便利|超商|7-?11|全家|萊爾富/,'conv'],[/超市|全聯|家樂福|好市多/,'market'],[/捷運/,'metro'],[/公車/,'bus'],[/youbike|ubike|單車/i,'bike'],[/停車/,'park'],[/加油/,'gas'],[/充電/,'ev'],[/藥局|藥房/,'pharm'],[/診所|看醫生/,'clinic'],[/醫院|急診/,'hosp'],[/atm|提款|銀行/i,'atm'],[/郵局/,'post'],[/廁所|洗手間/,'wc'],[/公園|散步/,'green'],[/景點|好玩/,'sight'],[/飯店|旅館|住宿/,'hotel'],[/電影/,'cinema'],[/吃|餐廳|美食|晚餐|午餐|宵夜/,'food']];
 // 找：你說的話直接交給 Google 地點資料（講了地名就照地名，沒講才用你現在的位置），1～2 秒回來
-export async function go(q,cat){if(!String(q||'').trim()&&!cat)return auto();if(!map)await load();if(!$('mpl'))listPane();q=String(q||'').trim()||LB(cat);
+export async function go(q,cat){if(!String(q||'').trim()&&!cat)return auto();const my=goBusy=++reqN;try{return await go2(q,cat,my)}finally{if(goBusy==my)goBusy=0}}
+async function go2(q,cat,my){if(!map)await load();if(!$('mpl'))listPane();q=String(q||'').trim()||LB(cat);
  lastQ=q;if($('msq'))$('msq').value=q;sel=null;clearRoute();cfClose();sec.stop();rows('正在找…');mapLog(`找「${q}」`);
- try{const L=await gsearch(q);showG(L);keepLast(q)}catch(e){rows('');toast(e);return[]}
+ try{const L=await gsearch(q);if(my!=reqN)return[];showG(L);keepLast(q)}catch(e){if(my!=reqN)return[];rows('');toast(e);return[]}
  if(!list.length){rows('');strip.ask(0,`「${q}」沒找到。`,[['換成附近美食',()=>auto(true),1]]);return list}
  // 只找到一間，或第一名就是你說的店名：直接打開
  const k=key(PL.placeWords(q)||q);if(list.length==1||k.length>=2&&key(list[0].n).includes(k))await place(list[0]);
@@ -284,7 +300,7 @@ function tileIcon(id){const k=id.slice(2),c=CAT[k];if(!c)return null;const S=2,W
  x.save();x.translate(m-6*S,m-6*S);x.scale(.5*S,.5*S);x.strokeStyle='#fff';x.lineWidth=2.6;x.lineCap='round';x.lineJoin='round';x.stroke(new Path2D(GLYPH[c[1]]||GLYPH.saved));x.restore();
  x.fillStyle='#ffffff8c';x.beginPath();x.ellipse(m-4.5*S,m-6*S,3.2*S,1.6*S,-.6,0,7);x.fill();return{width:W,height:W,data:x.getImageData(0,0,W,W).data}}
 const NAME=['coalesce',['get','name:zh-Hant'],['get','name:zh'],['get','name'],['get','name:latin']];
-function style(tiles){const W=['interpolate',['exponential',1.6],['zoom']],F=['Noto Sans Regular'];return{version:8,glyphs:'mac://https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',sources:{o:{type:'vector',tiles,maxzoom:14,attribution:'© OpenStreetMap'},r:{type:'geojson',lineMetrics:true,data:{type:'FeatureCollection',features:[]}}},layers:[
+function style(tiles){const W=['interpolate',['exponential',1.6],['zoom']],F=['Noto Sans Regular'];return{version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',sources:{o:{type:'vector',tiles,maxzoom:14,attribution:'© OpenStreetMap'},r:{type:'geojson',lineMetrics:true,data:{type:'FeatureCollection',features:[]}}},layers:[
  {id:'bg',type:'background',paint:{'background-color':'#2a1a52'}},
  {id:'park',type:'fill',source:'o','source-layer':'park',paint:{'fill-color':'#2f4a3c'}},
  {id:'green',type:'fill',source:'o','source-layer':'landcover',filter:['in',['get','class'],['literal',['grass','wood','farmland']]],paint:{'fill-color':'#2d4438','fill-opacity':.7}},
@@ -298,15 +314,21 @@ function style(tiles){const W=['interpolate',['exponential',1.6],['zoom']],F=['N
  {id:'rn',type:'symbol',source:'o','source-layer':'transportation_name',minzoom:14,layout:{'symbol-placement':'line','text-field':NAME,'text-font':F,'text-size':11.5},paint:{'text-color':'#c9b6f0','text-halo-color':'#22144a','text-halo-width':1.8}},
  {id:'poi',type:'symbol',source:'o','source-layer':'poi',minzoom:15,filter:['all',['<=',['get','rank'],25],['!=',TK,'']],layout:{'icon-image':['concat','k-',TK],'icon-size':['interpolate',['linear'],['zoom'],15,.75,17,1],'text-field':['step',['zoom'],'',16,NAME],'text-font':F,'text-size':11,'text-max-width':8,'text-anchor':'left','text-offset':[1.1,0],'text-optional':true,'icon-allow-overlap':false},paint:{'text-color':'#d8ccf2','text-halo-color':'#22144a','text-halo-width':1.5}},
  {id:'place',type:'symbol',source:'o','source-layer':'place',filter:['in',['get','class'],['literal',['city','town','suburb','quarter','neighbourhood','village']]],layout:{'text-field':NAME,'text-font':F,'text-size':['match',['get','class'],'city',16,'town',14,13],'text-max-width':7},paint:{'text-color':'#f1eaff','text-halo-color':'#22144a','text-halo-width':2}}]}}
-export function load(){return ready??=(async()=>{const V='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl';await Promise.all([css(V+'.css'),js(V+'.js')]);lib=window.maplibregl;
- const cache=new Map();lib.addProtocol('mac',async p=>{const u=p.url.slice(6);if(cache.has(u))return{data:cache.get(u)};const b=await mac.getBin(u);const d=b.buffer;if(cache.size>600)cache.delete(cache.keys().next().value);cache.set(u,d);return{data:d}});
- const tj=await mac.getJSON('https://tiles.openfreemap.org/planet',15000);if(!loc.ll)await Promise.race([locate(),new Promise(r=>setTimeout(r,4000))]);
- map=new lib.Map({container:'mvw',style:style(tj.tiles.map(t=>'mac://'+t)),center:loc.ll||[121.565,25.033],zoom:loc.ll?15.4:11,dragRotate:false,pitchWithRotate:false,touchPitch:false,maxPitch:0,attributionControl:{compact:true},localIdeographFontFamily:'"PingFang TC","Heiti TC",sans-serif'});
- map.on('error',e=>window.deskDiag?.('map',{e:String(e.error?.message||e).slice(0,120)}));map.on('styleimagemissing',e=>{if(!/^k-/.test(e.id)||map.hasImage(e.id))return;const im=tileIcon(e.id);if(im)map.addImage(e.id,im,{pixelRatio:2})});await new Promise(r=>map.once('load',r));
- map.on('moveend',()=>cluster());map.on('click','poi',e=>{const f=e.features?.[0];if(!f)return;const g=f.geometry.coordinates,t={name:f.properties.name};place({id:'t'+(f.id||f.properties.name),n:f.properties['name:zh-Hant']||f.properties.name,ll:g,c:(f.properties.subclass=='subway'?'metro':TILE[f.properties.subclass]||TILE[f.properties.class])||'pin',t,d:loc.ll?dist(loc.ll,g):0})});map.on('mouseenter','poi',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','poi',()=>map.getCanvas().style.cursor='');
+// 先用 Google 地圖（Google 自己下載地圖圖片、自己留快取，放大縮小很順）；Google 連不上才用備用地圖（也是直接下載，不再一塊一塊經過 Mac 轉手）
+export let engine='';
+async function loadGoogle(){const k=await PL.key();if(!k)throw new Error('沒有金鑰');const G=await GM.loadScript(k);lib=GM.makeLib(G);
+ map=new GM.GMap(G,$('mvw'),{center:loc.ll||[121.565,25.033],zoom:loc.ll?16:12,onPlace:async id=>{try{const g=await PL.place(id);if(g)place(toEntry(g))}catch(e){toast(e)}}});
+ await Promise.race([new Promise(r=>map.once('load',r)),new Promise((_,no)=>setTimeout(()=>no(new Error('Google 地圖圖片沒有出來')),10000))]);map.on('moveend',()=>cluster());engine='google'}
+export function load(){return ready??=(async()=>{if(!loc.ll)await Promise.race([locate(),new Promise(r=>setTimeout(r,4000))]);
+ try{await loadGoogle()}catch(e){window.deskDiag?.('gmap',{e:String(e.message||e).slice(0,120)});$('mvw').innerHTML='';map=null;await loadLibre()}
  const me=document.createElement('div');me.className='me-dot';meM=new lib.Marker({element:me}).setLngLat(loc.ll||[0,0]).addTo(map);if(!loc.ll)me.style.display='none';
  addEventListener('loc',()=>{if(!loc.ll)return;me.style.display='';meM.setLngLat(loc.ll);if(allG.length&&!autoOn)renderG()});
  $('mload').style.opacity=0;setTimeout(()=>$('mload').hidden=true,500);listPane();rows('');strip.mount();drawMine();return map})().catch(e=>{$('mload').textContent='地圖沒有載入成功：'+String(e.message).slice(0,80);ready=null;throw e})}
+async function loadLibre(){const V='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl';await Promise.all([css(V+'.css'),js(V+'.js')]);lib=window.maplibregl;
+ const tj=await mac.getJSON('https://tiles.openfreemap.org/planet',15000);
+ map=new lib.Map({container:'mvw',style:style(tj.tiles),center:loc.ll||[121.565,25.033],zoom:loc.ll?15.4:11,dragRotate:false,pitchWithRotate:false,touchPitch:false,maxPitch:0,attributionControl:{compact:true},localIdeographFontFamily:'"PingFang TC","Heiti TC",sans-serif'});
+ map.on('error',e=>window.deskDiag?.('map',{e:String(e.error?.message||e).slice(0,120)}));map.on('styleimagemissing',e=>{if(!/^k-/.test(e.id)||map.hasImage(e.id))return;const im=tileIcon(e.id);if(im)map.addImage(e.id,im,{pixelRatio:2})});await new Promise(r=>map.once('load',r));
+ map.on('moveend',()=>cluster());map.on('click','poi',e=>{const f=e.features?.[0];if(!f)return;const g=f.geometry.coordinates,t={name:f.properties.name};place({id:'t'+(f.id||f.properties.name),n:f.properties['name:zh-Hant']||f.properties.name,ll:g,c:(f.properties.subclass=='subway'?'metro':TILE[f.properties.subclass]||TILE[f.properties.class])||'pin',t,d:loc.ll?dist(loc.ll,g):0})});map.on('mouseenter','poi',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','poi',()=>map.getCanvas().style.cursor='');engine='libre'}
 const goMe=async()=>{await locate(true);if(loc.ll)map?.flyTo({center:loc.ll,zoom:16,duration:1100})};
 // ---------- 貼在行事曆右邊那塊（地圖本身不放進縮放的畫面，滑鼠才點得準） ----------
 // 地圖頁蓋在主畫面中間那一塊（#view）上；左邊清單照整頁一起縮放，右邊地圖不縮放（滑鼠才點得準）
@@ -315,7 +337,7 @@ export function fit(k=K){K=k;box=$('map');const v=$('view');if(!box||!v)return;c
  Object.assign(box.style,{left:r.left-o.left+'px',top:r.top-o.top+'px',width:r.width+'px',height:r.height+'px'});const b2=box.getBoundingClientRect();if(Math.abs(b2.top-r.top)>.5||Math.abs(b2.left-r.left)>.5)Object.assign(box.style,{left:r.left-o.left+(r.left-b2.left)+'px',top:r.top-o.top+(r.top-b2.top)+'px'});
  Object.assign($('mi').style,{width:SW+'px',height:r.height/K+'px',transform:`scale(${K})`});
  Object.assign($('mc').style,{left:(SW+14)*K+'px',top:0,width:Math.max(200,r.width-(SW+14)*K)+'px',height:r.height+'px'});map?.resize()}
-export function show(){box=$('map');document.body.classList.add('vmap');setTimeout(()=>{if(!list.length&&!sel)auto().catch(()=>{})},400);if(box.hidden){box.hidden=false;requestAnimationFrame(()=>fit());fit();box.animate([{opacity:0,transform:'translateY(12px)',filter:'blur(8px)'},{opacity:1,transform:'none',filter:'none'}],{duration:480,easing:'cubic-bezier(.2,1,.3,1)'})}return load().catch(()=>{})}
+export function show(){box=$('map');document.body.classList.add('vmap');setTimeout(()=>{if(!list.length&&!sel&&!goBusy)auto().catch(()=>{})},400);if(box.hidden){box.hidden=false;requestAnimationFrame(()=>fit());fit();box.animate([{opacity:0,transform:'translateY(12px)',filter:'blur(8px)'},{opacity:1,transform:'none',filter:'none'}],{duration:480,easing:'cubic-bezier(.2,1,.3,1)'})}return load().catch(()=>{})}
 export function hide(){$('map').hidden=true;document.body.classList.remove('vmap')}
 export const current=()=>sel,results=()=>list;
 export function info(p){p=p||sel;if(!p)return null;const t=p.t||{};return{n:p.n,cat:CAT[p.c][0],addr:addr(t),dist:p.d?fmt(p.d):'',walk:p.d?mins(walk(p.d)):'',hours:HRS(t.opening_hours),ll:p.ll}}

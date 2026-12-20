@@ -16,14 +16,16 @@ const LS={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return nu
 const today=()=>new Date().toISOString().slice(0,10);
 export const used=()=>{const u=LS.get('gpUse');return u?.d==today()?u.n:0};
 const bump=()=>LS.put('gpUse',{d:today(),n:used()+1});
-const FIELDS=['id','displayName','location','rating','userRatingCount','priceRange','priceLevel','primaryTypeDisplayName','types','shortFormattedAddress','formattedAddress','currentOpeningHours.openNow','regularOpeningHours.periods','regularOpeningHours.weekdayDescriptions','nationalPhoneNumber','websiteUri','googleMapsUri','reservable','businessStatus'].map(f=>'places.'+f).join(',')+',nextPageToken';
-async function post(body){const k=await key();if(!k)throw Object.assign(new Error('還沒有地圖金鑰'),{code:'nokey'});
- // 金鑰用設定檔從標準輸入給 curl，不會出現在指令列上
- const cfg=`header = "Content-Type: application/json"\nheader = "X-Goog-Api-Key: ${k}"\nheader = "X-Goog-FieldMask: ${FIELDS}"\nheader = "Accept-Language: zh-TW"\n`;
- const out=await mac.run('/bin/sh',['-c','cfg=$(cat); printf "%s" "$cfg" | /usr/bin/curl -sS -m 20 -K - -X POST --data-binary "$1" https://places.googleapis.com/v1/places:searchText','sh',JSON.stringify(body)],cfg,25000);
+const BASE=['id','displayName','location','rating','userRatingCount','priceRange','priceLevel','primaryTypeDisplayName','types','shortFormattedAddress','formattedAddress','currentOpeningHours.openNow','regularOpeningHours.periods','regularOpeningHours.weekdayDescriptions','nationalPhoneNumber','websiteUri','googleMapsUri','reservable','businessStatus'];
+const FIELDS=BASE.map(f=>'places.'+f).join(',')+',nextPageToken';
+// 跟 Google 要資料：金鑰用設定檔從標準輸入給 curl，不會出現在指令列上
+async function call(url,{body,mask}={}){const k=await key();if(!k)throw Object.assign(new Error('還沒有地圖金鑰'),{code:'nokey'});
+ const cfg=`header = "X-Goog-Api-Key: ${k}"\n${mask?`header = "X-Goog-FieldMask: ${mask}"\n`:''}header = "Accept-Language: zh-TW"\n${body?'header = "Content-Type: application/json"\n':''}`;
+ const out=await mac.run('/bin/sh',['-c',body?'cfg=$(cat); printf "%s" "$cfg" | /usr/bin/curl -sS -m 20 -K - -X POST --data-binary "$2" "$1"':'cfg=$(cat); printf "%s" "$cfg" | /usr/bin/curl -sS -m 20 -K - "$1"','sh',url,body?JSON.stringify(body):''],cfg,25000);
  bump();let j;try{j=JSON.parse(out)}catch{throw new Error('Google 回的資料看不懂')}
- if(j.error){const m=String(j.error.message||'');throw Object.assign(new Error(/quota|RESOURCE_EXHAUSTED/i.test(m+j.error.status)?'今天 100 次的免費查詢用完了，明天會自動恢復':m.slice(0,120)),{code:/quota|RESOURCE_EXHAUSTED/i.test(m+j.error.status)?'quota':'api'})}
+ if(j.error){const m=String(j.error.message||''),q=/quota|RESOURCE_EXHAUSTED/i.test(m+j.error.status);throw Object.assign(new Error(q?'今天的免費查詢用完了，明天會自動恢復':m.slice(0,120)),{code:q?'quota':'api'})}
  return j}
+const post=body=>call('https://places.googleapis.com/v1/places:searchText',{body,mask:FIELDS});
 // 價位：TWD 200–400
 const price=p=>{const a=p.priceRange?.startPrice?.units,b=p.priceRange?.endPrice?.units;if(a&&b)return`$${(+a).toLocaleString()}–${(+b).toLocaleString()}`;if(a)return`$${(+a).toLocaleString()} 以上`;return['','','$','$$','$$$','$$$$'][['PRICE_LEVEL_UNSPECIFIED','PRICE_LEVEL_FREE','PRICE_LEVEL_INEXPENSIVE','PRICE_LEVEL_MODERATE','PRICE_LEVEL_EXPENSIVE','PRICE_LEVEL_VERY_EXPENSIVE'].indexOf(p.priceLevel)]||''};
 export const priceLow=g=>+(String(g.price).replace(/,/g,'').match(/\d+/)||[0])[0];
@@ -43,3 +45,12 @@ export const placeWords=q=>String(q||'').replace(FILLER,'');
 export async function search(q,{ll,page=''}={}){const named=!!placeWords(q);const body={textQuery:String(q).trim()||'美食',languageCode:'zh-TW',regionCode:'TW',pageSize:20};
  if(!named&&ll)body.locationBias={circle:{center:{latitude:ll[1],longitude:ll[0]},radius:1500}};if(page)body.pageToken=page;
  const j=await post(body);return{items:(j.places||[]).map(card).filter(Boolean),next:j.nextPageToken||'',named,scope:named?placeWords(q):'你現在的位置附近'}}
+
+// 一間店（點地圖上 Google 自己標的店時用）
+export async function place(id){const j=await call(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}?languageCode=zh-TW&regionCode=TW`,{mask:BASE.join(',')});return card(j)}
+// 點開一間店才拿：照片、評論、評論摘要（一天內同一間不重拿）。試用金鑰拿不到照片和評論，會回空的。
+export async function details(id){const k='pd:'+id,c=LS.get(k);if(c&&Date.now()-c.at<864e5)return c;
+ const j=await call(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}?languageCode=zh-TW&regionCode=TW`,{mask:'photos,reviews,reviewSummary,editorialSummary'});
+ const rv=(j.reviews||[]).slice(0,5).map(r=>({who:r.authorAttribution?.displayName||'',stars:+r.rating||0,when:r.relativePublishTimeDescription||'',text:r.text?.text||r.originalText?.text||''})).filter(r=>r.text||r.stars);
+ const photos=[];for(const p of(j.photos||[]).slice(0,4)){try{const m=await call(`https://places.googleapis.com/v1/${p.name}/media?maxWidthPx=900&skipHttpRedirect=true`);if(/^https:\/\//.test(m.photoUri||''))photos.push({u:m.photoUri,by:p.authorAttributions?.[0]?.displayName||''})}catch{break}}
+ const d={at:Date.now(),photos,reviews:rv,summary:j.reviewSummary?.text?.text||'',about:j.editorialSummary?.text||''};LS.put(k,d);return d}

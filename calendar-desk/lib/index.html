@@ -444,6 +444,14 @@ html:is(.panel,.ub) #pn .ex button{background:#ffffff33!important;color:#fff!imp
 html:is(.panel,.ub) #pn #ti{background:#ffffffeb!important;color:#2b2440!important;box-shadow:0 0 0 1px #fff,0 0 0 5px #ffffff2e!important}
 html:is(.panel,.ub) #pn .gh{background:#ffffff33!important;color:#fff;box-shadow:inset 0 0 0 1px #ffffff4d!important}
 @media (prefers-reduced-motion:reduce){#pfx *{animation:none!important}}
+
+/* v36：照片、評論、換地方 */
+#map .gx{margin:12px 0 4px}#map .gxl{display:flex;gap:6px}#map .gxl i{flex:1;height:78px;border-radius:10px;background:linear-gradient(90deg,#3a2868,#4a3480,#3a2868);background-size:200% 100%;animation:gxs 1.2s linear infinite}@keyframes gxs{to{background-position:-200% 0}}
+#map .gph{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#map .gph button{padding:0;border:0;border-radius:10px;overflow:hidden;aspect-ratio:1;background:#30205a;cursor:pointer}#map .gph img{width:100%;height:100%;object-fit:cover;display:block}
+#map .gsum{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(143,111,224,.14)}#map .gsum b{font-size:12px;color:#c9b6f0}#map .gsum p{margin:4px 0;font-size:13px;line-height:1.5}#map .gx small{font-size:10.5px;opacity:.6}
+#map .grv{margin-top:10px;display:flex;flex-direction:column;gap:6px}#map .rv{all:unset;cursor:pointer;display:block;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05)}#map .rv .h{display:flex;gap:6px;align-items:baseline;font-size:12px}#map .rv .h i{margin-left:auto;font-style:normal;opacity:.6}
+#map .rv .tx{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:12.5px;line-height:1.5;margin-top:3px}#map .rv.full .tx{display:block}
+#map .mcf.mph{width:min(560px,90%)}#map .gbig{width:100%;max-height:60vh;object-fit:contain;border-radius:10px;display:block}#map .mscq{width:100%;box-sizing:border-box;margin:8px 0 4px;padding:9px 12px;border-radius:10px;border:1px solid #5c4396;background:#22144a;color:#fff;font:inherit}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><linearGradient id="ln" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21"><stop offset="0" stop-color="#4f7cf0"/><stop offset=".4" stop-color="#9459e0"/><stop offset=".72" stop-color="#e65a9c"/><stop offset="1" stop-color="#ff8347"/></linearGradient></svg><header><h1>日曆紙書桌</h1><span id="sync"></span><button class="btn" id="b-art">設計資料夾</button><button class="btn" id="b-set">設定</button></header>
 <div id="note" role="status" hidden></div>

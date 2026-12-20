@@ -465,8 +465,12 @@ async function webTest(force){if(!window.UB||PANEL||!full)return;if(!force&&LS.g
  const R={v:VERSION,at:new Date().toISOString()},put=()=>desk.fs.writeFile('~/Desktop/.calendar-desk-maptest.json',JSON.stringify(R,null,1),'utf8').catch(()=>{});
  try{const PL=await import('./places.js');R.key=!!(await PL.key());const t0=Date.now(),r=await PL.search('台北中山站 美食');R.ms=Date.now()-t0;R.count=r.items.length;R.scope=r.scope;R.used=PL.used();
   const has=k=>r.items.filter(g=>Array.isArray(g[k])?g[k].length:g[k]).length;R.fields={rating:has('rating'),price:has('price'),hours:has('hours'),periods:has('periods'),phone:has('phone'),book:has('book'),open:r.items.filter(g=>g.open!=null).length};
-  R.sample=r.items.slice(0,3).map(g=>({n:g.n,rating:g.rating,count:g.count,price:g.price,cat:g.cat,bucket:g.bucket,open:g.open,book:g.book}));R.ok=r.items.length>0}
+  R.sample=r.items.slice(0,3).map(g=>({n:g.n,rating:g.rating,count:g.count,price:g.price,cat:g.cat,bucket:g.bucket,open:g.open,book:g.book}));R.ok=r.items.length>0;R.sid=r.items[0]?.id}
  catch(e){R.ok=false;R.error=String(e.code||'')+' '+String(e.message).slice(0,200)}
+ // Google 地圖能不能直接在書桌裡載入（只載程式，不開地圖，不算錢）；照片、評論拿不拿得到
+ try{const GM=await import('./gmap.js'),PL=await import('./places.js'),t0=Date.now();await GM.loadScript(await PL.key());R.gmap={ok:true,ms:Date.now()-t0}}catch(e){R.gmap={ok:false,e:String(e.message||e).slice(0,120)}}
+ try{const PL=await import('./places.js'),d=R.sid&&await PL.details(R.sid);R.extra=d?{photos:d.photos.length,reviews:d.reviews.length,summary:!!d.summary}:null}catch(e){R.extra={e:String(e.message).slice(0,120)}}
+ R.mapEngine=MapWin.engine||'';
  try{await desk.fs.rm('~/Desktop/.calendar-desk-chrome.json',{force:true})}catch{}put()}
 let stT=0;function writeState(){if(!window.UB||PANEL||!full)return;clearTimeout(stT);stT=setTimeout(async()=>{try{const s={name:nm(),version:VERSION,at:new Date().toISOString(),today,view:vw,
  upcoming:all().filter(x=>!x.date||last(x)>=add(today,-7)).sort((a,b)=>(a.date||'9')<(b.date||'9')?-1:1).slice(0,80).map(x=>({title:x.title,date:x.date||undefined,end:x.endDate||undefined,time:x.time||undefined,until:x.end||undefined,todo:x.kind=='todo'||undefined,done:x.done||undefined})),
@@ -561,7 +565,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=35,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=36,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 // 阿照視窗裡按「更新版本」：請桌面那邊去查、去裝（只有桌面那邊能換檔案、重新整理），等它回答
