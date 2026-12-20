@@ -3,6 +3,7 @@
 import * as mac from './mac.js';
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),I=p=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
 import * as GP from './gplaces.js';
+import * as PL from './places.js';
 import {GLYPH,FAM,CAT,CHIPS,TILE,kindOf,color,light,fam,orb,chain,openNow} from './mapcat.js';
 // 圖示：阿照風格的小球（列表、分類按鈕用不帶尾巴的）
 const G15=(k,off)=>orb(k,off,false),LB=k=>CAT[k]?.[0]||'地點';
@@ -11,7 +12,7 @@ let map,lib,ready,K=1,box,pins=[],meM,sel=null,mode='foot',flow,list=[],saved=[]
 const LS={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},put:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 // ---------- 我在哪：先問系統定位，不行就用網路推算；你也可以指定一個點 ----------
 export const loc={ll:null,acc:0,src:'',name:''};
-const KEEP=LS.get('loc2'),HOME0=LS.get('home');if(HOME0&&!HOME0.mine)localStorage.removeItem('home');if(KEEP?.ll&&(KEEP.src=='gps'||KEEP.src=='chrome'||KEEP.src=='home'&&HOME0?.mine))Object.assign(loc,KEEP);
+const KEEP=LS.get('loc2'),HOME0=LS.get('home');if(HOME0&&!HOME0.mine)localStorage.removeItem('home');if(KEEP?.ll&&(KEEP.src=='gps'||KEEP.src=='home'&&HOME0?.mine))Object.assign(loc,KEEP);
 let locBusy=null;const diag=(d)=>window.deskDiag?.('loc',d);
 // 每次拿位置都記一行到 CalendarDesk/loc.log（只記來源、誤差、錯誤，不記座標），出問題時查得到
 let lastLog='';const llog=(d)=>{diag(d);const k=JSON.stringify(d);if(k==lastLog)return;lastLog=k;try{window.deskLog?.('loc.log',new Date().toLocaleString('zh-TW',{hour12:false})+' '+k)}catch{}};
@@ -23,25 +24,15 @@ const emit=()=>{LS.put('loc2',{ll:loc.ll,acc:loc.acc,src:loc.src,name:loc.name,a
 const useMac=u=>{Object.assign(loc,{ll:u.ll,acc:u.acc,src:'gps',name:'',at:Date.now(),err:''});emit()};
 // Mac 的真實位置一送到就直接用（蓋過網路推算和「家」），而且之後你移動也會跟著更新
 addEventListener('ubloc',()=>{const u=window.__ubLoc;if(fresh(u)){const first=loc.src!='gps';useMac(u);if(first)llog({src:'mac',acc:Math.round(u.acc)})}else if(window.__ubLocErr)llog({src:'mac-fail',err:window.__ubLocErr})});
-// 拿位置的順序：Übersicht 給的 Mac 位置 → 你的 Chrome（Google 地圖用的同一個位置）。拿不到就說拿不到，不再用假的「內湖」或網路推算。
-const CHROME_OK=12*36e5;
+// 拿位置：用 Übersicht 給的 Mac 位置（不開任何視窗）。拿不到就說拿不到，不用假的地點。
 export function locate(force){if(locBusy&&!force)return locBusy;return locBusy=(async()=>{
- const u=await ubWait(force?1500:3000);
+ const u=await ubWait(force?6000:3000);
  if(u){useMac(u);llog({src:'mac',acc:Math.round(u.acc)});return loc}
- if(loc.src=='home'&&loc.ll)return loc;
- if(!force&&loc.ll&&loc.src=='chrome'&&Date.now()-(loc.at||0)<CHROME_OK)return loc;
- if(!force){if(!loc.ll)loc.err=loc.err||'none';return loc}
- if(!window.deskWeb){loc.err='desk';return loc}
- try{const C=GP.collector(),r=await window.deskWeb(GP.geoTask(),{turns:8,what:'拿位置',onResult:C.on});const d=C.result();useChrome(d.geo||d.geoErr?d:GP.parseReply(r))}catch(e){loc.err=e.code=='chrome'?'chrome':'fail';llog({src:'chrome-fail',err:String(e.code||e.message).slice(0,60)})}
- emit();return loc})().finally(()=>{setTimeout(()=>locBusy=null,3000)})}
-function useChrome(d){if(d?.geo){Object.assign(loc,{ll:d.geo.ll,acc:d.geo.acc,src:'chrome',name:'',at:Date.now(),err:''});llog({src:'chrome',acc:Math.round(d.geo.acc)});emit();return true}
- if(d&&d.geoErr){loc.err=d.geoErr=='1'?'denied':'fail';llog({src:'chrome-fail',err:d.geoErr})}return false}
+ if(!loc.ll)loc.err=window.__ubLocErr?'mac':'none';emit();return loc})().finally(()=>{setTimeout(()=>locBusy=null,3000)})}
 export function setHome(ll,name){LS.put('home',{ll,acc:20,name,mine:1});Object.assign(loc,{ll,acc:20,src:'home',name,err:''});dispatchEvent(new CustomEvent('loc',{detail:loc}));meM?.setLngLat(ll)}
 export function clearHome(){localStorage.removeItem('home');if(loc.src=='home')Object.assign(loc,{ll:null,src:''});return locate(true)}
-const where=()=>loc.src=='gps'?`已定位 · 誤差 ${Math.round(loc.acc)} 公尺`:loc.src=='chrome'?`已定位（Chrome）· 誤差 ${Math.round(loc.acc)} 公尺`:loc.src=='home'?`用你指定的「${loc.name||'位置'}」`:'';
-// Chrome 不給位置時的按鈕：直接打開 Chrome 裡 Google 的權限頁，把「位置」改成允許
-export const fixLoc=()=>mac.run('/usr/bin/open',['-a','Google Chrome','chrome://settings/content/siteDetails?site=https%3A%2F%2Fwww.google.com']).catch(()=>mac.openApp('Google Chrome'));
-const locBtn=()=>loc.ll?'':loc.err=='denied'?`<button type="button" class="u" data-fixloc>讓 Chrome 給位置</button>`:`<button type="button" class="u" data-getloc>抓我的位置</button>`;
+// Mac 不給位置時：打開「系統設定 › 隱私權 › 定位服務」，讓你把 Übersicht 打開
+export const fixLoc=()=>mac.run('/usr/bin/open',['x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices']).catch(()=>{});
 // ---------- 距離、時間 ----------
 const R=6371e3,rad=x=>x*Math.PI/180,dist=(a,b)=>{const p=rad(b[1]-a[1]),q=rad(b[0]-a[0]),h=Math.sin(p/2)**2+Math.cos(rad(a[1]))*Math.cos(rad(b[1]))*Math.sin(q/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
 const fmt=l=>l<1000?Math.round(l/10)*10+' 公尺':(l/1000).toFixed(l<1e4?1:0)+' 公里',mins=s=>s<3600?Math.max(1,Math.round(s/60))+' 分':`${Math.floor(s/3600)} 小時 ${Math.round(s%3600/60)} 分`,walk=l=>l*1.25/1.35;
@@ -65,15 +56,23 @@ const stars=p=>{if(p.g?.rating)return`★${p.g.rating.toFixed(1)}`;const r=rv(p)
 // 行事曆：接下來 7 天的行程，標題裡寫到這個地方的名字
 const evOf=p=>{const L=window.deskUpcoming?.()||[],k=key(p.n);return k.length>=2?L.find(e=>key(e.title).includes(k)):null};
 // ---------- 畫面 ----------
+// 左邊：搜尋框＋範圍 → 分類 → 篩選列 → 依評分排好的清單（都在書桌上，不開任何視窗）
 function listPane(back){
- $('ms').innerHTML=`<div class="mpane ${back?'back':''}" id="mpn"><form class="ask in" id="msf">${I('M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4')}<input id="msq" autocomplete="off" aria-label="搜尋地點" placeholder="搜尋店名、地址" value="${E(lastQ)}"></form><div class="cats" id="mct">${[['saved','已儲存'],...CHIPS.map(k=>[k,LB(k)])].map(([k,t])=>`<button type="button" data-c="${k}" style="--c:${k=='saved'?FAM.me[1]:color(k)}"><i>${G15(k)}</i>${t}</button>`).join('')}</div><p class="demo" id="mloc">${E(where())}${locBtn()}</p><div class="sorts" id="msort" hidden>${SORTS.map(([k,t])=>`<button type="button" data-s="${k}" aria-pressed="${k==sortBy}">${t}</button>`).join('')}</div><div class="sc"><div class="ls" id="mpl"></div></div></div>`;
- $('msf').onsubmit=e=>{e.preventDefault();const q=$('msq').value.trim();if(q)go(q)};$('mct').onclick=e=>{const gb=e.target.closest('[data-b]');if(gb){bucket=gb.dataset.b;renderG();return}const b=e.target.closest('[data-c]');if(!b)return;[...$('mct').children].forEach(x=>x.setAttribute('aria-pressed',x==b));b.dataset.c=='saved'?showList(saved.map(x=>({...x,t:x.t||{}})),'已儲存的地點'):go('',b.dataset.c)};
- $('mloc').onclick=e=>{if(e.target.closest('[data-fixloc]'))fixLoc();else if(e.target.closest('[data-getloc]'))goMe()};$('msort').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;sortBy=b.dataset.s;LS.put('msort',sortBy);[...$('msort').children].forEach(x=>x.setAttribute('aria-pressed',x==b));allG.length?renderG():showList(list)};
- $('mpl').onclick=e=>{const k=e.target.closest('[data-book]'),r=e.target.closest('[data-rt]');if(k){e.stopPropagation();const p=list[k.dataset.book];place(p).then(()=>sec.book(p));return}if(r){e.stopPropagation();const p=list[r.dataset.rt];place(p).then(()=>route(p));return}const b=e.target.closest('[data-i]');if(b)place(list[b.dataset.i])};if(allG.length)gchips();$('mpl').onpointerover=e=>{const b=e.target.closest('[data-i]');pins.forEach((m,i)=>m.getElement().classList.toggle('on',b?.dataset.i==i))};rows()}
-function rows(msg){const el=$('mpl');if(!el)return;if(msg!=null){el.innerHTML=`<p style="color:var(--m);padding:12px 6px">${E(msg)}</p>`;return}
- el.innerHTML=list.map((p,i)=>{const o=st(p),g=p.g,ch=p.c=='conv'?chain(p.t):'',s=stars(p),ev=evOf(p);
-  const sub=g?[g.rating?`<i class="sr">★ ${g.rating.toFixed(1)}</i><i class="sc2">(${g.count.toLocaleString()})</i>`:'<i class="sc2">還沒有評分</i>',g.price?`<i>${E(g.price)}</i>`:'',o.known?`<i class="${o.open?'op':'cl'}">${E(g.status.split('·')[0].trim())}</i>`:'',p.d?`<i>${near(p)}</i>`:''].join(''):[ch||LB(p.c),s,o.known?(o.h24?'24 小時':o.open?'營業中':'已打烊'):'',ev?'📅 '+ev.when:''].filter(Boolean).map(x=>`<i>${E(x)}</i>`).join('');
-  return`<div class="row up gr${o.known&&!o.open?' closed':''}${sel&&sel.id==p.id?' on':''}" role="button" tabindex="0" style="--n:${Math.min(i,6)};--c:${color(p.c)}" data-i="${i}" data-p="${E(p.n)}">${g?.img?`<span class="gph" style="background-image:url('${E(g.img)}')"></span>`:`<span class="gpi">${G15(p.c,o.known&&!o.open)}</span>`}<span class="gtx"><b>${E(p.n)}${g?.cat?`<em>${E(g.cat)}</em>`:''}</b><small>${sub}</small>${g?`<span class="gb">${g.book?`<button type="button" class="k" data-book="${i}">訂位</button>`:''}<button type="button" data-rt="${i}">路線</button></span>`:''}</span>${g?'':`<em>${p.d?fmt(p.d):''}</em>`}</div>`}).join('')||'<p style="color:var(--m);padding:12px 6px">找不到。換個字試試。</p>';$('msort')&&($('msort').hidden=!list.some(p=>p.g))}
+ $('ms').innerHTML=`<div class="mpane ${back?'back':''}" id="mpn"><form class="ask in" id="msf">${I('M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4')}<input id="msq" autocomplete="off" aria-label="要找什麼" placeholder="例如：台北中山附近美食" value="${E(lastQ=='附近美食'?'':lastQ)}"></form>
+ <p class="mscope" id="mscope"></p><div class="cats" id="mct"></div><div class="fbar" id="mfb"></div><div class="sc"><div class="ls" id="mpl"></div></div><div class="mfoot" id="mft"></div></div>`;
+ $('msf').onsubmit=e=>{e.preventDefault();const q=$('msq').value.trim();if(q)go(q)};
+ $('mct').onclick=e=>{const b=e.target.closest('[data-b]');if(b){bucket=b.dataset.b;renderG();return}if(e.target.closest('[data-saved]'))showList(saved.map(x=>({...x,t:x.t||{}})),'已儲存的地點')};
+ $('mfb').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const k=b.dataset.f;if(k=='panel')return filterPanel();if(k=='open')F.open=!F.open;if(k=='day')F.date=F.date?'':isoDay(new Date());if(k=='r4')F.min=F.min?0:4;if(k=='book')F.book=!F.book;saveF();renderG()};
+ $('mscope').onclick=e=>{if(e.target.closest('[data-me]'))goMe();if(e.target.closest('[data-scope]')){$('msq').focus();$('msq').select()}};
+ $('mft').onclick=e=>{if(e.target.closest('[data-more]'))more()};
+ $('mpl').onclick=e=>{const k=e.target.closest('[data-book]'),r=e.target.closest('[data-rt]');if(k){e.stopPropagation();const p=list[k.dataset.book];place(p).then(()=>sec.book(p));return}if(r){e.stopPropagation();const p=list[r.dataset.rt];place(p).then(()=>route(p));return}const b=e.target.closest('[data-i]');if(b)place(list[b.dataset.i])};
+ $('mpl').onpointerover=e=>{const b=e.target.closest('[data-i]');pins.forEach((m,i)=>m.getElement().classList.toggle('on',b?.dataset.i==i))};chrome();rows()}
+function rows(msg){const el=$('mpl');if(!el)return;if(msg!=null){el.innerHTML=msg?`<p class="mmsg">${E(msg)}</p>`:'';return}
+ el.innerHTML=list.map((p,i)=>{const o=st(p),g=p.g;if(!g)return`<div class="row up" role="button" tabindex="0" data-i="${i}"><span class="gpi">${G15(p.c)}</span><span class="gtx"><b>${E(p.n)}</b><small><i>${E(LB(p.c))}</i></small></span></div>`;
+  const day=F.date?PL.openAt(g,F.date,F.slot):null,sub=[g.rating?`<i class="sr">★ ${g.rating.toFixed(1)}</i><i class="sc2">(${g.count.toLocaleString()})</i>`:'<i class="sc2">還沒有評分</i>',g.price?`<i>${E(g.price)}</i>`:'',
+   F.date&&day!=null?`<i class="${day?'op':'cl'}">${md(F.date)}${SLOT[F.slot]||''} ${day?'有開':'沒開'}</i>`:o.known?`<i class="${o.open?'op':'cl'}">${o.open?'營業中':'休息中'}</i>`:'',p.d?`<i>${near(p)}</i>`:''].join('');
+  return`<div class="row up gr${o.known&&!o.open&&!F.date?' closed':''}${sel&&sel.id==p.id?' on':''}" role="button" tabindex="0" style="--n:${Math.min(i,6)};--c:${color(p.c)}" data-i="${i}"><span class="gpi">${G15(p.c,o.known&&!o.open)}</span><span class="gtx"><b>${E(p.n)}${g.cat?`<em>${E(g.cat)}</em>`:''}</b><small>${sub}</small>${g.book?`<span class="gb"><button type="button" class="k" data-book="${i}">訂位</button><button type="button" data-rt="${i}">路線</button></span>`:''}</span><span class="rk">#${i+1}</span></div>`}).join('')||`<p class="mmsg">沒有符合的店。<button type="button" class="u" data-clear>清除篩選</button></p>`;
+ el.querySelector('[data-clear]')?.addEventListener('click',()=>{F={...F0};saveF();renderG()})}
 // 地圖上的標記：白底小圓頭針，裡面是分類顏色的圓圈＋圖示；旁邊寫店名、評分；打烊變淡、24 小時加小標
 function pinEl(p,i){const e=document.createElement('button'),o=st(p),ch=p.c=='conv'?chain(p.t):'',s=stars(p),ev=evOf(p);e.className='gpin'+(o.known&&!o.open?' closed':'');e.style.setProperty('--c',color(p.c));e.setAttribute('aria-label',p.n);
  e.innerHTML=`<i>${orb(p.c,o.known&&!o.open)}${o.h24?'<u>24</u>':''}${ev?'<u class="ev">📅</u>':''}</i><span>${E(ch&&!p.n.includes(ch)?ch+' '+p.n:p.n)}${s?`<em>${s}</em>`:''}</span>`;e.onclick=x=>{x.stopPropagation();place(list[i])};return e}
@@ -99,55 +98,59 @@ async function place(p,back){sel=p;clearRoute();pins.forEach(m=>m.getElement().c
  <button class="row" type="button" id="mhome"><span style="width:20px"></span><span><b>這裡是我的位置</b><small>定位不準的時候，用這個指定</small></span></button></div>`;
  $('mbk').onclick=()=>{sel=null;clearRoute();listPane(1);strip.quick()};$('mgo').onclick=()=>route(p);$('msv').onclick=()=>{saved=s?saved.filter(x=>x.id!=p.id):[...saved,{id:p.id,n:p.n,ll:p.ll,c:p.c,t:p.t}].slice(-60);LS.put('saved2',saved);drawMine();place(p,1)};$('mhome').onclick=()=>{setHome(p.ll,p.n);drawMine();window.Zhao2?.say('好，以後就從這裡算距離。')};
  const rr=$('mrv').querySelector('[data-re]');if(rr)rr.onclick=()=>reviews(p,true)};
- p.repaint=()=>{if(sel==p)paint()};paint();strip.quick();if(!back)map.flyTo({center:p.ll,zoom:16.6,duration:1100,essential:true});if(!p.g)reviews(p);else{sec.offer(p);detail(p)}}
-// ---------- 一次找所有種類、自動分類（義式、日式、咖啡甜點…），結果先存著，30 分鐘內再打開地圖就直接顯示 ----------
-let allG=[],bucket='',autoOn=0,autoCtl=null;
-const toEntry=g=>({id:'g'+key(g.n)+g.ll.map(x=>(+x).toFixed(4)).join(','),n:g.n,ll:g.ll,c:CAT[g.kind]?g.kind:'pin',t:{},g});
-function gchips(){const el=$('mct');if(!el)return;const C={};allG.forEach(p=>{const b=p.g?.bucket||'其他';C[b]=(C[b]||0)+1});
- el.innerHTML=[['','全部',allG.length],...Object.entries(C).sort((a,b)=>b[1]-a[1]).map(([k,n])=>[k,k,n])].map(([k,t,n])=>`<button type="button" data-b="${E(k)}" aria-pressed="${k==bucket}">${E(t)} ${n}</button>`).join('')+`<button type="button" data-c="saved">已儲存</button>`}
+ p.repaint=()=>{if(sel==p)paint()};paint();strip.quick();if(!back)map.flyTo({center:p.ll,zoom:16.6,duration:1100,essential:true});if(!p.g)reviews(p)}
+// ---------- 店家資料（Google 地點資料，1～2 秒、不開視窗）：分類、篩選、依評分排序 ----------
+let allG=[],bucket='',autoOn=0,scope='',nextPage='',lastSearch='';
+const F0={date:'',slot:'any',open:false,min:0,book:false,price:[]},SLOT={any:'',lunch:' 午餐',dinner:' 晚餐'};let F={...F0,...(LS.get('mfilter')||{}),date:''};
+const saveF=()=>LS.put('mfilter',{...F,date:''});
+const toEntry=g=>({id:'g'+g.id,n:g.n,ll:g.ll,c:CAT[g.kind]?g.kind:'pin',t:{},g});
+const SORTS=[['rate','評分'],['near','距離'],['cheap','價位']];let sortBy=LS.get('msort')||'rate';if(!SORTS.some(s=>s[0]==sortBy))sortBy='rate';
+function sortG(A){const sc=p=>(p.g?.rating||0)+Math.min(1,Math.log10((p.g?.count||0)+1)/4)*.6;
+ return sortBy=='near'?[...A].sort((a,b)=>(a.d||9e9)-(b.d||9e9)):sortBy=='cheap'?[...A].sort((a,b)=>(PL.priceLow(a.g)||9e9)-(PL.priceLow(b.g)||9e9)):[...A].sort((a,b)=>sc(b)-sc(a))}
+function pass(p){const g=p.g;if(!g)return true;if(F.min&&g.rating<F.min)return false;if(F.book&&!g.book)return false;if(F.open&&g.open===false)return false;
+ if(F.date){const o=PL.openAt(g,F.date,F.slot);if(o===false)return false}if(F.price.length){const lo=PL.priceLow(g);if(lo&&!F.price.some(([a,b])=>lo>=a&&lo<b))return false}return true}
+function chrome(){const s=$('mscope');if(s)s.innerHTML=scope?`範圍：<b>${E(scope)}</b><button type="button" class="u2" data-scope>改</button>`:'';
+ const c=$('mct');if(c){const C={};allG.forEach(p=>{const b=p.g?.bucket||'其他';C[b]=(C[b]||0)+1});c.innerHTML=allG.length?[['','全部',allG.length],...Object.entries(C).sort((a,b)=>b[1]-a[1]).map(([k,n])=>[k,k,n])].map(([k,t,n])=>`<button type="button" data-b="${E(k)}" aria-pressed="${k==bucket}">${E(t)}<b>${n}</b></button>`).join('')+(saved.length?`<button type="button" data-saved>已儲存<b>${saved.length}</b></button>`:''):''}
+ const f=$('mfb');if(f)f.innerHTML=allG.length?`<button type="button" class="k" data-f="panel">篩選</button><button type="button" data-f="day" aria-pressed="${!!F.date}">${F.date?`${md(F.date)}${SLOT[F.slot]} 有開`:'今天有開'}</button><button type="button" data-f="open" aria-pressed="${F.open}">現在營業中</button><button type="button" data-f="r4" aria-pressed="${!!F.min}">${F.min||4}★ 以上</button><button type="button" data-f="book" aria-pressed="${F.book}">可訂位</button><span class="fn">${list.length} 間 · 依${SORTS.find(s=>s[0]==sortBy)[1]}</span>`:'';
+ const ft=$('mft');if(ft)ft.innerHTML=nextPage&&allG.length?`<button type="button" class="u2" data-more>再多找 20 間</button>`:''}
 function showG(L){allG=L;bucket='';renderG()}
-function renderG(){const A=bucket?allG.filter(p=>(p.g?.bucket||'其他')==bucket):allG;showList(A);gchips()}
-function keepLast(q,L){LS.put('mlast',{at:Date.now(),q,ll:loc.ll,items:L.map(p=>p.g)})}
-function summary(L){const hi=[...L].filter(p=>p.g?.rating).sort((a,b)=>b.g.rating-a.g.rating||b.g.count-a.g.count)[0],nr=[...L].filter(p=>p.d).sort((a,b)=>a.d-b.d)[0],C=new Set(L.map(p=>p.g?.bucket));
- return[`找到 ${L.length} 間，分成 ${C.size} 類了。${hi?`評分最高「${hi.n}」★${hi.g.rating.toFixed(1)}`:''}${nr&&nr!=hi?`；最近「${nr.n}」${near(nr)}`:''}。`,[...(hi?[[`看評分最高的`,()=>place(hi),1]]:[]),['只看現在有開',()=>{sortBy='open';LS.put('msort','open');renderG()}],...(nr?[['最近的那間',()=>place(nr)]]:[])]]}
-export async function auto(force){if(!map)await load();if(!$('mpl'))listPane();strip.mount();
- const c=LS.get('mlast');if(!force&&c?.items?.length&&Date.now()-c.at<30*6e4){lastQ=c.q;if($('msq'))$('msq').value=c.q=='附近吃的喝的'?'':c.q;showG(c.items.map(toEntry));const[s,b]=summary(list);strip.ask(0,`${Math.max(1,Math.round((Date.now()-c.at)/6e4))} 分鐘前找的：${s}`,[...b,['重新找',()=>auto(true)]]);return}
- if(autoOn)return;autoOn=1;autoCtl=new AbortController;lastQ='附近吃的喝的';rows('正在找…');strip.ask(0,'正在背後幫你找附近吃的喝的，找好會自動分類（大約 40 秒）…',[['停下來',()=>autoCtl?.abort()]],1);
- try{const L=await gsearch(['美食','咖啡 甜點'],autoCtl.signal);if(!L.length){rows('附近沒找到。');strip.ask(0,'附近沒找到吃的。',[['再找一次',()=>auto(true),1]]);return}showG(L);keepLast(lastQ,list);const[s,b]=summary(list);strip.ask(0,s,b)}
- catch(e){const m=e.code?window.deskSay?.(e)||String(e.message):String(e.message||e);rows('沒查到：'+m.slice(0,80));strip.ask(0,'沒查到：'+m.slice(0,80),[['再試一次',()=>auto(true),1],...(e.code=='chrome'?[['打開 Chrome',()=>window.deskShowChrome?.()]]:[])])}
- finally{autoOn=0}}
-// 點進一間：阿照在背後讀電話、營業時間、公告、評論重點、照片，讀好直接補進同一張卡片（存一天）
-const dtJobs=new Map();
-async function detail(p){const k='gd:'+key(p.n);const c=LS.get(k);if(c&&Date.now()-c.at<864e5){p.g.dt=c;return}if(dtJobs.has(k)||!window.deskWeb)return;dtJobs.set(k,1);p.repaint?.();
- try{const d=J(await window.deskWeb(GP.detailTask(p.g),{turns:12,what:`讀「${p.n}」細節`}));if(d){d.at=Date.now();d.photos=(Array.isArray(d.photos)?d.photos:[]).filter(u=>/^https:\/\/lh\d\.googleusercontent\.com\//.test(u)).slice(0,4);LS.put(k,d);p.g.dt=d}}
- catch(e){p.g.dtErr=window.deskSay?.(e)||String(e.message||e).slice(0,60)}dtJobs.delete(k);p.repaint?.()}
-// ---------- Google 地圖的店家（阿照用你的 Chrome 讀回來的） ----------
-const SORTS=[['rate','評分'],['near','距離'],['cheap','價位'],['open','現在有開']];let sortBy=LS.get('msort')||'rate';
-function sortG(A){const k=sortBy,sc=p=>(p.g?.rating||0)*1+Math.min(1,Math.log10((p.g?.count||0)+1)/4)*.6;
- const B=k=='near'?[...A].sort((a,b)=>(a.d||9e9)-(b.d||9e9)):k=='cheap'?[...A].sort((a,b)=>(GP.priceNum(a.g?.price)||9e9)-(GP.priceNum(b.g?.price)||9e9)):[...A].sort((a,b)=>sc(b)-sc(a));
- return k=='open'?[...B.filter(p=>p.g?.open),...B.filter(p=>!p.g?.open)]:B}
-const STEP={tabs_context_mcp:'打開 Chrome 分頁…',navigate:'打開 Google 地圖…',javascript_tool:'讀店家資料…',computer:'等網頁載入…',find:'找按鈕…',form_input:'填資料…',read_page:'看網頁…',get_page_text:'看網頁…'};
-async function gsearch(text,signal){/* text 可以是一個字串或好幾個 */if(!window.deskWeb)throw Object.assign(new Error('只能在桌面上用'),{code:'desk'});
- const ok=loc.ll&&(loc.src=='gps'||loc.src=='home'||loc.src=='chrome'&&Date.now()-(loc.at||0)<30*6e4);
- const qs=Array.isArray(text)?text:[text],C=GP.collector(),r=await window.deskWeb(GP.multiTask(qs,ok?loc.ll:null),{turns:12+qs.length*8,signal,what:`找「${qs.join('、')}」`,onResult:C.on,onStep:k=>strip.say(STEP[k]||'在背後查 Google 地圖…','think')});
- let d=C.result();if(!d.items.length){const d2=GP.parseReply(r);if(d2?.items.length)d=d2}if(!d)throw new Error('讀不到 Google 地圖的結果');if(!ok)useChrome(d);
- return d.items.map(toEntry)}
-function paintG(p,back,s){const g=p.g,o=st(p),ev=evOf(p),dt=g.dt||{},busy=dtJobs.has('gd:'+key(p.n));
- const ph=[g.img,...(dt.photos||[])].filter(Boolean).filter((u,i,a)=>a.indexOf(u)==i).slice(0,3),R=(k,v)=>v?`<div class="gri"><b>${k}</b><span>${E(v)}</span></div>`:'';
- $('ms').innerHTML=`<div class="mpane ${back?'back':''} pc gpc" style="--c:${color(p.c)}"><div class="gphs">${ph.length?ph.map(u=>`<i style="background-image:url('${E(u)}')"></i>`).join(''):`<i class="none">${G15(p.c)}</i>`}<button class="chip" id="mbk" aria-label="回到清單">${I('M15 5l-7 7 7 7')}</button></div>
- <div class="gin"><h3>${E(p.n)}</h3>
+function renderG(){const A=(bucket?allG.filter(p=>(p.g?.bucket||'其他')==bucket):allG).filter(pass);showList(A);chrome();rows()}
+// 篩選器：哪一天、時段、價位、星等、可訂位、排序
+function filterPanel(){cfClose();const d0=new Date(),days=[0,1,2,3,4,5,6].map(k=>{const d=new Date(d0.getTime()+k*864e5);return[isoDay(d),k==0?'今天':k==1?'明天':`${d.getMonth()+1}/${d.getDate()}（${'日一二三四五六'[d.getDay()]}）`]});
+ const PR=[[[0,200],'$200 以下'],[[200,400],'$200–400'],[[400,600],'$400–600'],[[600,1e9],'$600 以上']],on=(a,b)=>a.some(x=>x[0]==b[0]);let G={...F,price:[...F.price]};
+ const draw=()=>{const n=(bucket?allG.filter(p=>(p.g?.bucket||'其他')==bucket):allG).filter(p=>{const s=F;F=G;const r=pass(p);F=s;return r}).length;
+  cfShow(`<h5>篩選</h5><div class="fg">哪一天</div><div class="fc">${[['','不限'],...days].map(([v,t])=>`<button type="button" data-d="${v}" aria-pressed="${G.date==v}">${t}</button>`).join('')}</div>
+  <div class="fg">時段</div><div class="fc">${[['any','整天'],['lunch','午餐'],['dinner','晚餐']].map(([v,t])=>`<button type="button" data-s="${v}" aria-pressed="${G.slot==v}">${t}</button>`).join('')}</div>
+  <div class="fg">價位（每人）</div><div class="fc">${PR.map(([r,t],i)=>`<button type="button" data-p="${i}" aria-pressed="${on(G.price,r)}">${t}</button>`).join('')}</div>
+  <div class="fg">評分</div><div class="fc">${[[0,'不限'],[4,'4.0★ 以上'],[4.5,'4.5★ 以上']].map(([v,t])=>`<button type="button" data-m="${v}" aria-pressed="${G.min==v}">${t}</button>`).join('')}</div>
+  <div class="fg">其他</div><div class="fc"><button type="button" data-o="book" aria-pressed="${G.book}">可以線上訂位</button><button type="button" data-o="open" aria-pressed="${G.open}">現在營業中</button></div>
+  <div class="fg">排序</div><div class="fc">${SORTS.map(([v,t])=>`<button type="button" data-r="${v}" aria-pressed="${sortBy==v}">${t}</button>`).join('')}</div>`,
+  [['清除',()=>{G={...F0,price:[]};draw()}],[`看 ${n} 間`,()=>{F=G;saveF();cfClose();renderG()},1]]);
+  $('mcf').classList.add('mfp');$('mcf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.closest('.ops'))return;const ds=b.dataset;
+   if('d' in ds)G.date=ds.d;if('s' in ds)G.slot=ds.s;if('p' in ds){const r=PR[+ds.p][0];G.price=on(G.price,r)?G.price.filter(x=>x[0]!=r[0]):[...G.price,r]}if('m' in ds)G.min=+ds.m;if(ds.o=='book')G.book=!G.book;if(ds.o=='open')G.open=!G.open;if('r' in ds){sortBy=ds.r;LS.put('msort',sortBy)}draw()})};draw()}
+function keepLast(q){LS.put('mlast',{at:Date.now(),q,scope,next:nextPage,items:allG.map(p=>p.g)})}
+async function gsearch(text){const r=await PL.search(text,{ll:loc.ll});scope=r.scope;nextPage=r.next;lastSearch=text;if(!r.named&&!loc.ll)scope='（還不知道你在哪，先用 Google 的預設範圍）';return r.items.map(toEntry)}
+async function more(){if(!nextPage)return;try{const r=await PL.search(lastSearch,{ll:loc.ll,page:nextPage});nextPage=r.next;const add=r.items.map(toEntry).filter(p=>!allG.some(x=>x.id==p.id));allG=[...allG,...add];renderG();keepLast(lastQ)}catch(e){toast(e)}}
+const toast=e=>strip.ask(0,'沒查到：'+String(e.message||e).slice(0,80),[['再試一次',()=>go(lastQ),1]]);
+// 一打開地圖：你附近吃的（30 分鐘內打開過就直接顯示上次的結果）
+export async function auto(force){if(!map)await load();if(!$('mpl'))listPane();
+ const c=LS.get('mlast');if(!force&&c?.items?.length&&Date.now()-c.at<30*6e4){lastQ=c.q;scope=c.scope||'';nextPage=c.next||'';lastSearch=c.q;if($('msq'))$('msq').value=c.q=='附近美食'?'':c.q;showG(c.items.map(toEntry));return}
+ if(autoOn)return;autoOn=1;lastQ='附近美食';if(!loc.ll)await locate().catch(()=>{});rows('正在找…');
+ try{const L=await gsearch('美食');showG(L);keepLast(lastQ)}catch(e){rows('');toast(e)}finally{autoOn=0}}
+// 店家細節：都在同一份資料裡，點了馬上顯示（每天營業時間、電話、網站、能不能訂位）
+const WD=['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+function paintG(p,back,s){const g=p.g,o=st(p),ev=evOf(p),today=WD[new Date().getDay()],R=(k,v,h)=>v?`<div class="gri"><b>${k}</b><span>${h||E(v)}</span></div>`:'';
+ $('ms').innerHTML=`<div class="mpane ${back?'back':''} pc gpc" style="--c:${color(p.c)}"><div class="gin"><button class="chip" id="mbk" aria-label="回到清單">${I('M15 5l-7 7 7 7')}</button><h3>${E(p.n)}</h3>
  <p class="meta">${g.rating?`<b class="sr">★ ${g.rating.toFixed(1)}</b> <span>(${g.count.toLocaleString()} 則)</span>`:''}${g.price?` · ${E(g.price)}`:''}${g.cat?` · ${E(g.cat)}`:''}</p>
- <p class="meta">${o.known?`<span class="${o.open?'opn':'cls'}">${E(g.status)}</span>`:''}${p.d?` · ${howFar(p)}`:''}</p>${ev?`<p class="evl">📅 ${E(ev.when)} ${E(ev.title)}</p>`:''}
+ <p class="meta">${o.known?`<span class="${o.open?'opn':'cls'}">${o.open?'營業中':'休息中'}</span>`:''}${p.d?` · ${near(p)}`:''}</p>${ev?`<p class="evl">📅 ${E(ev.when)} ${E(ev.title)}</p>`:''}
  <div class="acts g4">${g.book?`<button type="button" id="mbook" class="on">訂位</button>`:`<button type="button" id="mtrip" class="on">加進行程</button>`}<button type="button" id="mgo">路線</button><button type="button" id="mline">告訴朋友</button><button type="button" id="msv" class="${s?'sv':''}">${s?'已儲存':'儲存'}</button></div>
- ${R('地址',dt.addr||g.addr)}${R('電話',dt.phone)}${R('時間',dt.hours)}${dt.notice?`<div class="gwarn">店家公告：${E(dt.notice)}</div>`:''}
- ${dt.good||dt.bad?`<div class="gsum"><b>評論重點</b>${dt.good?`<p>👍 ${E(dt.good)}</p>`:''}${dt.bad?`<p>⚠️ ${E(dt.bad)}</p>`:''}</div>`:''}
- ${(dt.dishes?.length||g.tags?.length||dt.tags?.length)?`<div class="gtags">${[...(dt.dishes||[]).map(x=>'熱門：'+x),...new Set([...(dt.tags||[]),...(g.tags||[])])].slice(0,8).map(x=>`<i>${E(x)}</i>`).join('')}</div>`:''}
- ${busy?`<div class="gload"><i></i>阿照在背後讀這間的電話、營業時間、評論重點…</div>`:g.dtErr?`<div class="gload">細節沒讀到：${E(g.dtErr)} <button type="button" class="u" id="mdt">再讀一次</button></div>`:''}</div></div>`;
- $('mbk').onclick=()=>{sel=null;clearRoute();sec.stop();listPane(1);allG.length?renderG():rows();strip.quick()};$('mgo').onclick=()=>route(p);$('mline').onclick=()=>sec.tell(p);
- if($('mbook'))$('mbook').onclick=()=>sec.book(p);if($('mtrip'))$('mtrip').onclick=()=>sec.when(p,'trip');if($('mdt'))$('mdt').onclick=()=>{g.dtErr='';detail(p)};
+ ${g.hours?.length?`<div class="ghrs">${g.hours.map(h=>{const[d,...r]=String(h).split(/[:：]\s*/);return`<b${d==today?' class="t"':''}>${E(d.replace('星期','週'))}</b><span${d==today?' class="t"':''}>${E(r.join(':'))}</span>`}).join('')}</div>`:''}
+ ${R('地址',g.addr)}${R('電話',g.phone)}${g.site?R('網站',g.site,`<a href="${E(g.site)}" target="_blank" rel="noopener">${E(g.site.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'').slice(0,34))}</a>`):''}</div></div>`;
+ $('mbk').onclick=()=>{sel=null;clearRoute();sec.stop();listPane(1);allG.length?renderG():rows()};$('mgo').onclick=()=>route(p);$('mline').onclick=()=>sec.tell(p);
+ if($('mbook'))$('mbook').onclick=()=>sec.book(p);if($('mtrip'))$('mtrip').onclick=()=>sec.when(p,'trip');
  $('msv').onclick=()=>{saved=s?saved.filter(x=>x.id!=p.id):[...saved,{id:p.id,n:p.n,ll:p.ll,c:p.c,t:{},g:p.g}].slice(-60);LS.put('saved2',saved);drawMine();place(p,1)}}
-const BOOKSTEP={'':'在背後打開訂位頁（Chrome 不會跳出來）',navigate:'打開店家的訂位頁',find:'找訂位按鈕',computer:'選日期、時間、人數',form_input:'填姓名、電話（只存在你的 Mac）',read_page:'確認填好的資料',get_page_text:'確認填好的資料',Read:'等你按「確認送出」'};
-function cfShow(html,btns){cfClose();const d=document.createElement('div');d.className='mcf';d.id='mcf';d.innerHTML=html+`<div class="ops">${btns.map(([t,,k],i)=>`<button type="button" data-i="${i}"${k?' class="k"':''}>${E(t)}</button>`).join('')}</div>`;d.onclick=e=>{const b=e.target.closest('[data-i]');if(b)btns[+b.dataset.i][1]()};$('mc').append(d)}
+const BOOKSTEP={'':'在背後打開訂位頁',navigate:'打開店家的訂位頁',find:'找訂位按鈕',computer:'選日期、時間、人數',form_input:'填姓名、電話（只存在你的 Mac）',read_page:'確認填好的資料',get_page_text:'確認填好的資料',Read:'等你按「確認送出」'};
+function cfShow(html,btns){cfClose();const d=document.createElement('div');d.className='mcf';d.id='mcf';d.innerHTML=html+`<div class="ops">${btns.map(([t,,k],i)=>`<button type="button" data-i="${i}"${k?' class="k"':''}>${E(t)}</button>`).join('')}</div>`;d.querySelector('.ops').onclick=e=>{const b=e.target.closest('[data-i]');if(b)btns[+b.dataset.i][1]()};$('mc').append(d)}
 function cfClose(){$('mcf')?.remove()}
 // 距離：2 公里內寫走路幾分，再遠就寫幾公里
 const near=p=>p.d?(p.d<2000?`走路 ${mins(walk(p.d))}`:fmt(p.d)):'';
@@ -219,15 +222,16 @@ function refreshPins(){if(!map)return;const on=sel?.n;pins.forEach(m=>m.remove()
 const LOG='~/Library/Application Support/CalendarDesk/maplog.jsonl';
 function mapLog(text,who='zhao'){try{window.deskLog?.('maplog.jsonl',JSON.stringify({at:Date.now(),who,text:String(text).slice(0,400)}))}catch{}}
 const strip={el:null,
- mount(){if(this.el||!$('mc'))return;const d=document.createElement('div');d.className='mzh';d.id='mzh';d.innerHTML=`<i class="mav" aria-hidden="true"></i><div class="mzt"><div class="mzs" id="mzs" hidden></div><span id="mzt">要找什麼？直接打字跟我說，或點左邊的分類。</span><div class="mzq" id="mzq"></div></div><form id="mzf"><input id="mzi" autocomplete="off" aria-label="跟阿照說" placeholder="跟阿照說，例如「便宜一點的」"><button aria-label="送出">${I('M5 12h14M13 6l6 6-6 6')}</button></form>`;$('mc').append(d);this.el=d;
-  $('mzf').onsubmit=e=>{e.preventDefault();const t=$('mzi').value.trim();if(!t)return;$('mzi').value='';talkMap(t)};
+ mount(){if(this.el||!$('mc'))return;const d=document.createElement('div');d.className='mzh';d.id='mzh';d.innerHTML=`<i class="mav" aria-hidden="true"></i><div class="mzt"><div class="mzs" id="mzs" hidden></div><span id="mzt">要找什麼？直接打字跟我說，或點左邊的分類。</span><div class="mzq" id="mzq"></div></div>`;$('mc').append(d);this.el=d;
+  
   $('mzq').onclick=e=>{const f=e.target.closest('[data-f]');if(f){const fn=this.fns?.[+f.dataset.f];if(fn)fn();return}const b=e.target.closest('[data-q]');if(!b)return;const k=b.dataset.q;if(k=='open')return filterOpen();if(k=='route'&&sel)return route(sel).then(r=>r&&strip.say(`到「${sel.n}」${mins(r.t)}，${fmt(r.d)}。路線畫在地圖上了。`,'yay'));if(k=='near')return list[0]&&place(list[0]);talkMap(b.textContent)};this.quick()},
- say(t,mood='idle'){this.mount();const s=$('mzt');if(!s)return;s.textContent=t;this.el.classList.remove('pop');void this.el.offsetWidth;this.el.classList.add('pop');this.el.classList.toggle('busy',mood=='think');try{window.Zhao2?.feel?.(mood=='think'?'think':mood=='yay'?'yay':mood=='sorry'?'sorry':'idle')}catch{}},
+ say(t,mood='idle'){this.mount();this.el.hidden=false;const s=$('mzt');if(!s)return;s.textContent=t;this.el.classList.remove('pop');void this.el.offsetWidth;this.el.classList.add('pop');this.el.classList.toggle('busy',mood=='think');try{window.Zhao2?.feel?.(mood=='think'?'think':mood=='yay'?'yay':mood=='sorry'?'sorry':'idle')}catch{}},
  // 秘書的一步：上面一排進度（找店→訂位→加行程→出門提醒→告訴朋友），下面是這一步的按鈕
  steps(i){const s=$('mzs');if(!s)return;s.hidden=i<0;if(i>=0)s.innerHTML=FLOW.map((t,k)=>`<span class="${k<i?'d':k==i?'cur':''}">${k<i?'✓ ':''}${t}</span>`).join('')},
- ask(stage,text,btns,busy,prog){this.mount();this.steps(stage);this.say(text,busy?'think':'idle');const q=$('mzq');if(!q)return;this.fns=btns.map(b=>b[1]);q.innerHTML=(prog?.length?`<div class="mzp">${prog.map((s,i)=>`<div class="${i<prog.length-1?'pd':'pc'}">${i<prog.length-1?'✓':'…'} ${E(s)}</div>`).join('')}</div>`:'')+btns.map(([t,,k],i)=>`<button type="button" data-f="${i}"${k?' class="k"':''}>${E(t)}</button>`).join('')},
- form(stage,text,html,ok,fn){this.mount();this.steps(stage);this.say(text);const q=$('mzq');if(!q)return;this.fns=[];q.innerHTML=`<form class="mzw" id="mzw">${html}<button class="k">${E(ok)}</button></form>`;$('mzw').onsubmit=e=>{e.preventDefault();fn()}},
- quick(){const q=$('mzq');if(!q)return;this.steps(-1);this.fns=[];const B=sel?[['route','排路線'],['','換一間'],['','附近還有什麼']]:list.length?[['open','只看營業中'],['near','最近的那間'],['','便宜一點的']]:[['','附近吃的'],['','附近咖啡'],['','最近的捷運站']];q.innerHTML=B.map(([k,t])=>`<button type="button" data-q="${k}">${t}</button>`).join('')}};
+ ask(stage,text,btns,busy,prog){this.mount();this.el.hidden=false;this.steps(stage);this.say(text,busy?'think':'idle');const q=$('mzq');if(!q)return;this.fns=btns.map(b=>b[1]);q.innerHTML=(prog?.length?`<div class="mzp">${prog.map((s,i)=>`<div class="${i<prog.length-1?'pd':'pc'}">${i<prog.length-1?'✓':'…'} ${E(s)}</div>`).join('')}</div>`:'')+btns.map(([t,,k],i)=>`<button type="button" data-f="${i}"${k?' class="k"':''}>${E(t)}</button>`).join('')},
+ form(stage,text,html,ok,fn){this.mount();this.el.hidden=false;this.steps(stage);this.say(text);const q=$('mzq');if(!q)return;this.fns=[];q.innerHTML=`<form class="mzw" id="mzw">${html}<button class="k">${E(ok)}</button></form>`;$('mzw').onsubmit=e=>{e.preventDefault();fn()}},
+ // 沒有要問你的事就收起來，畫面保持乾淨
+ quick(){this.steps(-1);this.fns=[];if(this.el)this.el.hidden=true}};
 function filterOpen(){const L=list.filter(p=>{const o=st(p);return!o.known||o.open});const n=list.length-L.length;showList(L);strip.say(n?`收起 ${n} 間已打烊的。沒寫營業時間的先留著。`:'這些店沒有打烊的（或沒寫營業時間）。','idle');mapLog('只看營業中','me')}
 // 在說明列打字：交給阿照（大腦）讀懂，回來的是要地圖做什麼
 async function talkMap(t){mapLog(t,'me');strip.say('好，我看一下…','think');if(!window.deskAsk){return go(t)}
@@ -245,18 +249,13 @@ search=找店名或地址或「地區＋種類」；near=找附近某一類；op
  catch(e){strip.say('剛剛沒接上：'+String(e.message||e).slice(0,40),'sorry')}}
 // ---------- 一條龍：找 → 打開最符合的那間 → 位置資料先出來 → 評論自動補上 ----------
 const WORDS=[[/早餐|早午餐/,'breakfast'],[/咖啡|cafe/i,'cafe'],[/手搖|飲料|珍奶|奶茶/,'tea'],[/便利|超商|7-?11|全家|萊爾富/,'conv'],[/超市|全聯|家樂福|好市多/,'market'],[/捷運/,'metro'],[/公車/,'bus'],[/youbike|ubike|單車/i,'bike'],[/停車/,'park'],[/加油/,'gas'],[/充電/,'ev'],[/藥局|藥房/,'pharm'],[/診所|看醫生/,'clinic'],[/醫院|急診/,'hosp'],[/atm|提款|銀行/i,'atm'],[/郵局/,'post'],[/廁所|洗手間/,'wc'],[/公園|散步/,'green'],[/景點|好玩/,'sight'],[/飯店|旅館|住宿/,'hotel'],[/電影/,'cinema'],[/吃|餐廳|美食|晚餐|午餐|宵夜/,'food']];
-export async function go(q,cat){if(!String(q||'').trim()&&!cat)return auto();if(!map)await load();if(!$('mpl'))listPane();strip.mount();q=String(q||'').trim();
- const core=q.replace(/幫我|請|一下|找找?|搜尋|查|看看|附近的?|有沒有|哪裡有|最近的?|在哪裡?|[，。？?!！\s]/g,'');
- // 「附近咖啡」「咖啡廳」是找一類；「好咖啡」「XX咖啡館」是找一間店
- if(!cat&&q){const w=WORDS.find(([r])=>r.test(core));if(w){const rest=core.replace(new RegExp(w[0].source,'gi'),'').replace(/^(廳|店|館|站|場|吃的|喝的|的|在哪)+$/,'');if(!rest||/附近|最近/.test(q))cat=w[1]}}
- lastQ=cat?LB(cat):q;if($('msq'))$('msq').value=cat?'':q;sel=null;clearRoute();[...($('mct')?.children||[])].forEach(x=>x.setAttribute('aria-pressed',x.dataset.c==cat));
- strip.say(cat?`正在找你附近的${LB(cat)}…`:`正在找「${q}」…`,'think');rows('找找看…');mapLog(cat?`找附近的${LB(cat)}`:`找「${q}」`);
- let L=[];try{L=await gsearch(cat?LB(cat):q)}catch(e){const m=e.code?window.deskSay?.(e)||String(e.message):String(e.message||e);rows('沒查到：'+m.slice(0,80));strip.ask(0,'Google 地圖沒查到：'+m.slice(0,80),[['再試一次',()=>go(q,cat),1],...(e.code=='chrome'?[['打開 Chrome',()=>mac.openApp('Google Chrome').catch(()=>{})]]:[])]);return[]}
- if(L.length&&L[0].g){showG(L);keepLast(q||LB(cat),list)}else showList(L);strip.quick();if(!list.length){strip.say(cat?`附近找不到${LB(cat)}。`:`找不到「${q}」。換個說法，或給我地址。`,'sorry');return list}
- // 指定一間：名字對得上就直接打開（7-11／統一超商＝7-ELEVEN；「慶豐門市」這種分店名對上也算）
- const AL=x=>key(x).replace(/7-?11|統一超商/g,'7eleven').replace(/7-?eleven/g,'7eleven').replace(/全家便利商店/g,'全家'),k=AL(core||q),top=list[0],tn=AL(top.n),br=k.replace(/^(7eleven|全家|萊爾富|ok|星巴克|路易莎|麥當勞|肯德基|摩斯)/,''),hit=n=>{const t=AL(n);return t.includes(k)||k.includes(t)||br.length>=2&&t.includes(br)},best=cat?null:list.length==1?top:list.find(p=>hit(p.n)),exact=!!best;
- if(exact)await place(best);
- else{const[s,b]=summary(list);strip.ask(0,s,b)}
+// 找：你說的話直接交給 Google 地點資料（講了地名就照地名，沒講才用你現在的位置），1～2 秒回來
+export async function go(q,cat){if(!String(q||'').trim()&&!cat)return auto();if(!map)await load();if(!$('mpl'))listPane();q=String(q||'').trim()||LB(cat);
+ lastQ=q;if($('msq'))$('msq').value=q;sel=null;clearRoute();cfClose();sec.stop();rows('正在找…');mapLog(`找「${q}」`);
+ try{const L=await gsearch(q);showG(L);keepLast(q)}catch(e){rows('');toast(e);return[]}
+ if(!list.length){rows('');strip.ask(0,`「${q}」沒找到。`,[['換成附近美食',()=>auto(true),1]]);return list}
+ // 只找到一間，或第一名就是你說的店名：直接打開
+ const k=key(PL.placeWords(q)||q);if(list.length==1||k.length>=2&&key(list[0].n).includes(k))await place(list[0]);
  return list}
 export const run=go;
 async function route(p){sel=p;$('ms').innerHTML=`<div class="mpane"><button class="chip" id="mbk" aria-label="回到地點">${I('M15 5l-7 7 7 7')}</button><div class="fromto" style="margin-top:10px"><span><i></i>${loc.src=='home'?'我設定的位置':'我的位置'}</span><span><i></i>${E(p.n)}</span></div><div class="seg2 modes" id="mmd" style="--k:5;--i:${MODE.findIndex(x=>x[0]==mode)}">${MODE.map(([k,t])=>`<button type="button" data-m="${k}" aria-pressed="${k==mode}">${t}</button>`).join('')}</div><div id="mrt" class="sc"></div></div>`;
@@ -306,13 +305,13 @@ export function load(){return ready??=(async()=>{const V='https://cdn.jsdelivr.n
  map.on('error',e=>window.deskDiag?.('map',{e:String(e.error?.message||e).slice(0,120)}));map.on('styleimagemissing',e=>{if(!/^k-/.test(e.id)||map.hasImage(e.id))return;const im=tileIcon(e.id);if(im)map.addImage(e.id,im,{pixelRatio:2})});await new Promise(r=>map.once('load',r));
  map.on('moveend',()=>cluster());map.on('click','poi',e=>{const f=e.features?.[0];if(!f)return;const g=f.geometry.coordinates,t={name:f.properties.name};place({id:'t'+(f.id||f.properties.name),n:f.properties['name:zh-Hant']||f.properties.name,ll:g,c:(f.properties.subclass=='subway'?'metro':TILE[f.properties.subclass]||TILE[f.properties.class])||'pin',t,d:loc.ll?dist(loc.ll,g):0})});map.on('mouseenter','poi',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','poi',()=>map.getCanvas().style.cursor='');
  const me=document.createElement('div');me.className='me-dot';meM=new lib.Marker({element:me}).setLngLat(loc.ll||[0,0]).addTo(map);if(!loc.ll)me.style.display='none';
- addEventListener('loc',()=>{if(!loc.ll)return;me.style.display='';meM.setLngLat(loc.ll);const t=$('mloc');if(t)t.textContent=where()});
+ addEventListener('loc',()=>{if(!loc.ll)return;me.style.display='';meM.setLngLat(loc.ll);if(allG.length&&!autoOn)renderG()});
  $('mload').style.opacity=0;setTimeout(()=>$('mload').hidden=true,500);listPane();rows('');strip.mount();drawMine();return map})().catch(e=>{$('mload').textContent='地圖沒有載入成功：'+String(e.message).slice(0,80);ready=null;throw e})}
 const goMe=async()=>{await locate(true);if(loc.ll)map?.flyTo({center:loc.ll,zoom:16,duration:1100})};
 // ---------- 貼在行事曆右邊那塊（地圖本身不放進縮放的畫面，滑鼠才點得準） ----------
 // 地圖頁蓋在主畫面中間那一塊（#view）上；左邊清單照整頁一起縮放，右邊地圖不縮放（滑鼠才點得準）
 const SW=372;
-export function fit(k=K){K=k;box=$('map');const v=$('view');if(!box||!v)return;const r=v.getBoundingClientRect();if(!r.width)return;const o=(box.offsetParent||document.body).getBoundingClientRect();
+export function fit(k=K){K=k;box=$('map');const v=$('view');if(!box||!v)return;const r0=v.getBoundingClientRect();if(!r0.width)return;const r={left:r0.left,width:r0.width,top:r0.top+8,height:r0.height-8};const o=(box.offsetParent||document.body).getBoundingClientRect();
  Object.assign(box.style,{left:r.left-o.left+'px',top:r.top-o.top+'px',width:r.width+'px',height:r.height+'px'});const b2=box.getBoundingClientRect();if(Math.abs(b2.top-r.top)>.5||Math.abs(b2.left-r.left)>.5)Object.assign(box.style,{left:r.left-o.left+(r.left-b2.left)+'px',top:r.top-o.top+(r.top-b2.top)+'px'});
  Object.assign($('mi').style,{width:SW+'px',height:r.height/K+'px',transform:`scale(${K})`});
  Object.assign($('mc').style,{left:(SW+14)*K+'px',top:0,width:Math.max(200,r.width-(SW+14)*K)+'px',height:r.height+'px'});map?.resize()}

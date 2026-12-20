@@ -1,6 +1,6 @@
 {
- "v": 34,
- "notes": "地圖資料直接從 Chrome 拿原始結果（不經過轉述，不會漏或被改）",
+ "v": 35,
+ "notes": "地圖改用 Google 地點資料（1～2 秒、不開 Chrome）：照你說的地名找、自動分類、依評分排、篩選器（哪一天有開、時段、價位、星等、可訂位）、每天營業時間",
  "files": [
   "index.jsx",
   "lib/agent.js",
@@ -29,6 +29,7 @@
   "lib/mapcat.js",
   "lib/panel.js",
   "lib/parse.js",
+  "lib/places.js",
   "lib/ub.js",
   "lib/zhao.js"
  ]

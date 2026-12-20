@@ -104,7 +104,7 @@ let dashMin='',sday=today,sKey='';
 function dash(){if(!$('dv')||$('dv').hidden)return;const now=new Date(),t=day(today),Y=now.getFullYear(),y0=new Date(Y,0,1),y1=new Date(Y+1,0,1),pct=Math.round((now-y0)/(y1-y0)*100),left=Math.ceil((y1-now)/864e5)-1;dashMin=hm2(now);
  $('dnow').innerHTML=`<div class="micro">Now · 現在</div><div class="t">${p2(now.getHours())}<span>:</span>${p2(now.getMinutes())}</div><div class="d">${t.getMonth()+1} 月 ${t.getDate()} 日 · 星期${W[t.getDay()]}</div><div class="ybar"><span>${Y}</span><i><u style="width:${pct}%"></u></i><span>剩 ${left} 天</span></div>`;
  const fresh=WX&&Date.now()-WX.at<6*36e5,rs=rainSpan();
- $('dwx').innerHTML=`<div class="micro">Weather · ${E(fresh&&WX.name||'你的位置')}</div>`+(fresh?`<div class="row">${wxIcon(wxKind(WX.c))}<div><div class="deg">${WX.t}°</div><div class="hl">高 ${WX.hi}° · 低 ${WX.lo}°</div></div></div><div class="rain">${rs?`${rs[0]} 點後可能下雨　降雨 ${rs[2]}%`:'今天接下來不太會下雨'}</div>`:(MapWin.loc.err=='denied'?`<div class="row"><button type="button" class="go sm" data-fixloc="1">讓 Chrome 給位置</button></div>`:`<div class="row"><button type="button" class="go sm" data-wx="1">${wxBusy?'抓位置中…':'抓天氣'}</button></div>`));
+ $('dwx').innerHTML=`<div class="micro">Weather · ${E(fresh&&WX.name||'你的位置')}</div>`+(fresh?`<div class="row">${wxIcon(wxKind(WX.c))}<div><div class="deg">${WX.t}°</div><div class="hl">高 ${WX.hi}° · 低 ${WX.lo}°</div></div></div><div class="rain">${rs?`${rs[0]} 點後可能下雨　降雨 ${rs[2]}%`:'今天接下來不太會下雨'}</div>`:(MapWin.loc.err=='mac'?`<div class="row"><button type="button" class="go sm" data-fixloc="1">讓 Mac 給位置</button></div>`:`<div class="row"><button type="button" class="go sm" data-wx="1">${wxBusy?'抓位置中…':'抓天氣'}</button></div>`));
  // 待辦：過期的先、再來今天、再來沒排日期
  const TD=todos().filter(x=>!x.done&&(!x.date||x.date<=today)).sort((a,b)=>(a.date||'9')<(b.date||'9')?-1:(a.date||'9')>(b.date||'9')?1:srt(a,b)),dn=todos().filter(x=>x.done&&x.date==today);
  const R=x=>`<label class="${x.done?'x':''}"><input type="checkbox" data-t="${E(x.id)}" ${x.done?'checked':''}><span>${E(x.title)}</span>${x.date&&x.date<today&&!x.done?`<em class="ov">過期 ${md(x.date)}</em>`:x.time?`<em>${x.time}</em>`:''}</label>`;
@@ -460,23 +460,14 @@ async function setupBrain(){if(!window.UB||!full)return;try{if(set.name=='Ben'&&
  await desk.childProcess.exec(`/bin/chmod +x "${wsAbs}/bin/desk" "${wsAbs}/bin/guard" "${wsAbs}/bin/guard-web"`);LS.put('brainV',k);LS.put('brainRestart',1)}catch(e){console.error(e)}}
 // 給大腦看的「現在狀態」：名字、版本、行程、目標、資料夾、設定
 
-// ---------- 每次更新後自己測一次「用 Chrome 查 Google 地圖」：結果寫到桌面的隱藏檔 .calendar-desk-chrome.json（Claude 修問題時看得到） ----------
+// ---------- 每次更新後自己測一次地圖資料（Google 地點資料，1 次查詢）：結果寫到桌面的隱藏檔 .calendar-desk-maptest.json（Claude 修問題時看得到，不含金鑰） ----------
 async function webTest(force){if(!window.UB||PANEL||!full)return;if(!force&&LS.get('webTest')==VERSION)return;LS.put('webTest',VERSION);
- const R={v:VERSION,at:new Date().toISOString(),steps:[]},put=()=>desk.fs.writeFile('~/Desktop/.calendar-desk-chrome.json',JSON.stringify(R,null,1),'utf8').catch(()=>{});
- try{R.brain=await brain.status();if(brain.verNum(R.brain.version)<brain.verNum('2.1.270')){R.update=await brain.upgrade().catch(e=>'失敗：'+String(e.code||e.message).slice(0,200));R.brain2=await brain.status().catch(()=>null)}}catch(e){R.brain={error:String(e.code||e.message)}}
- try{const CH='~/Library/Application Support/Google/Chrome';R.host=await desk.fs.exists(CH+'/NativeMessagingHosts/com.anthropic.claude_code_browser_extension.json').catch(()=>'?');
-  if(R.host)R.hostFile=String(await desk.fs.readFile(CH+'/NativeMessagingHosts/com.anthropic.claude_code_browser_extension.json','utf8').catch(()=>'')).slice(0,400);
-  const r=await desk.childProcess.exec(`cd "$HOME/Library/Application Support/Google/Chrome" 2>/dev/null && ls -d */Extensions/fcoeoabgfenejglbffodgkkbkcdhcgfn/* 2>/dev/null | head -3; for c in "$HOME/.local/bin/claude" "$HOME/.claude/local/claude" /opt/homebrew/bin/claude /usr/local/bin/claude; do [ -e "$c" ] && echo "BIN $c $("$c" --version 2>/dev/null | head -1)"; done; pgrep -x "Google Chrome" >/dev/null && echo CHROME_RUNNING`);R.env=String(r.stdout||'').trim().split('\n').slice(0,10)}catch(e){R.envErr=String(e.message).slice(0,120)}
- put();
- const GPm=await import('./gplaces.js'),t0=Date.now();
- R.init=null;const task=`先做一件測試：用 navigate 打開 https://pay.google.com 一次（會被安全檢查擋下，這是正常的，擋下就繼續）。\n`+GPm.multiTask(['餐廳'],null);const C=GPm.collector();
- try{const r=await window.deskWeb(task,{turns:20,what:'更新後自我測試',onResult:C.on,onInit:x=>{R.init=x;put()},onStep:(k,i)=>R.steps.push(k+(i.url?' '+String(i.url).slice(0,60):'')+(i.action?' '+i.action:''))});const d=C.result();
-  R.ok=!!d&&d.items.length>0;R.secs=Math.round((Date.now()-t0)/1e3);R.geo=d?.geo?{acc:d.geo.acc}:null;R.geoErr=d?.geoErr||'';R.count=d?.items.length||0;R.sample=(d?.items||[]).slice(0,3).map(p=>({n:p.n,rating:p.rating,count:p.count,price:p.price,cat:p.cat,open:p.open,book:p.book}));if(!d.items.length)R.raw=String(r).slice(0,600)}
- catch(e){R.ok=false;R.error=String(e.code||'')+' '+String(e.message).slice(0,300);R.secs=Math.round((Date.now()-t0)/1e3)}
- try{R.guardLog=(await desk.fs.readFile(CD+'/web-guard.log','utf8')).trim().split('\n').slice(-5)}catch{R.guardLog=[]}
- try{R.webLog=(await desk.fs.readFile(CD+'/web.log','utf8')).trim().split('\n').slice(-6)}catch{}
- try{R.webTabs=String(await desk.fs.readFile(CD+'/web-tabs.json','utf8')).slice(0,300)}catch{R.webTabs='沒有這個檔（安全檢查沒有跑）'}
- put()}
+ const R={v:VERSION,at:new Date().toISOString()},put=()=>desk.fs.writeFile('~/Desktop/.calendar-desk-maptest.json',JSON.stringify(R,null,1),'utf8').catch(()=>{});
+ try{const PL=await import('./places.js');R.key=!!(await PL.key());const t0=Date.now(),r=await PL.search('台北中山站 美食');R.ms=Date.now()-t0;R.count=r.items.length;R.scope=r.scope;R.used=PL.used();
+  const has=k=>r.items.filter(g=>Array.isArray(g[k])?g[k].length:g[k]).length;R.fields={rating:has('rating'),price:has('price'),hours:has('hours'),periods:has('periods'),phone:has('phone'),book:has('book'),open:r.items.filter(g=>g.open!=null).length};
+  R.sample=r.items.slice(0,3).map(g=>({n:g.n,rating:g.rating,count:g.count,price:g.price,cat:g.cat,bucket:g.bucket,open:g.open,book:g.book}));R.ok=r.items.length>0}
+ catch(e){R.ok=false;R.error=String(e.code||'')+' '+String(e.message).slice(0,200)}
+ try{await desk.fs.rm('~/Desktop/.calendar-desk-chrome.json',{force:true})}catch{}put()}
 let stT=0;function writeState(){if(!window.UB||PANEL||!full)return;clearTimeout(stT);stT=setTimeout(async()=>{try{const s={name:nm(),version:VERSION,at:new Date().toISOString(),today,view:vw,
  upcoming:all().filter(x=>!x.date||last(x)>=add(today,-7)).sort((a,b)=>(a.date||'9')<(b.date||'9')?-1:1).slice(0,80).map(x=>({title:x.title,date:x.date||undefined,end:x.endDate||undefined,time:x.time||undefined,until:x.end||undefined,todo:x.kind=='todo'||undefined,done:x.done||undefined})),
  goals:{month:G.m[today.slice(0,7)]||[],year:G.y[today.slice(0,4)]||[]},folders:names(),folderStyles:{tint:TINT,symbol:SYM},remindMinutes:set.remind,memory:set.memory};
@@ -570,7 +561,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=34,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=35,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 // 阿照視窗裡按「更新版本」：請桌面那邊去查、去裝（只有桌面那邊能換檔案、重新整理），等它回答

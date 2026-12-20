@@ -1,0 +1,45 @@
+// 店家資料：直接跟 Google 地點資料（Places API 新版）要，1～2 秒回來，不開任何視窗。
+// 金鑰只存在這台 Mac：~/Library/Application Support/CalendarDesk/maps-key（不進 GitHub）。
+// 目前用的是 Google 的「試用金鑰」：每天 100 次、免費、用完會停到隔天，不會扣錢；它不給使用者上傳的照片和評論。
+import * as mac from './mac.js';
+import {bucketOf,kindOfCat} from './gplaces.js';
+const D='~/Library/Application Support/CalendarDesk';
+let KEY=null;
+export async function key(){if(KEY)return KEY;const h=await mac.homeDir();
+ // 第一次：Claude 把金鑰放在桌面的隱藏檔，這裡搬進資料夾、再把桌面那份刪掉
+ const tmp=h+'/Desktop/.calendar-desk-mapkey',kf=h+'/Library/Application Support/CalendarDesk/maps-key';
+ try{if(await mac.exists(tmp)){const k=String(await mac.readText(tmp)).trim();if(/^AIza[\w-]{30,}$/.test(k)){await mac.run('/bin/sh',['-c','umask 077; cat > "$1"','sh',kf],k);await mac.run('/bin/rm',['-f',tmp])}}}catch{}
+ try{const k=String(await mac.readText(kf)).trim();if(/^AIza[\w-]{30,}$/.test(k))KEY=k}catch{}
+ return KEY}
+// 每天用了幾次（試用金鑰一天 100 次）
+const LS={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},put:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const today=()=>new Date().toISOString().slice(0,10);
+export const used=()=>{const u=LS.get('gpUse');return u?.d==today()?u.n:0};
+const bump=()=>LS.put('gpUse',{d:today(),n:used()+1});
+const FIELDS=['id','displayName','location','rating','userRatingCount','priceRange','priceLevel','primaryTypeDisplayName','types','shortFormattedAddress','formattedAddress','currentOpeningHours.openNow','regularOpeningHours.periods','regularOpeningHours.weekdayDescriptions','nationalPhoneNumber','websiteUri','googleMapsUri','reservable','businessStatus'].map(f=>'places.'+f).join(',')+',nextPageToken';
+async function post(body){const k=await key();if(!k)throw Object.assign(new Error('還沒有地圖金鑰'),{code:'nokey'});
+ // 金鑰用設定檔從標準輸入給 curl，不會出現在指令列上
+ const cfg=`header = "Content-Type: application/json"\nheader = "X-Goog-Api-Key: ${k}"\nheader = "X-Goog-FieldMask: ${FIELDS}"\nheader = "Accept-Language: zh-TW"\n`;
+ const out=await mac.run('/bin/sh',['-c','cfg=$(cat); printf "%s" "$cfg" | /usr/bin/curl -sS -m 20 -K - -X POST --data-binary "$1" https://places.googleapis.com/v1/places:searchText','sh',JSON.stringify(body)],cfg,25000);
+ bump();let j;try{j=JSON.parse(out)}catch{throw new Error('Google 回的資料看不懂')}
+ if(j.error){const m=String(j.error.message||'');throw Object.assign(new Error(/quota|RESOURCE_EXHAUSTED/i.test(m+j.error.status)?'今天 100 次的免費查詢用完了，明天會自動恢復':m.slice(0,120)),{code:/quota|RESOURCE_EXHAUSTED/i.test(m+j.error.status)?'quota':'api'})}
+ return j}
+// 價位：TWD 200–400
+const price=p=>{const a=p.priceRange?.startPrice?.units,b=p.priceRange?.endPrice?.units;if(a&&b)return`$${(+a).toLocaleString()}–${(+b).toLocaleString()}`;if(a)return`$${(+a).toLocaleString()} 以上`;return['','','$','$$','$$$','$$$$'][['PRICE_LEVEL_UNSPECIFIED','PRICE_LEVEL_FREE','PRICE_LEVEL_INEXPENSIVE','PRICE_LEVEL_MODERATE','PRICE_LEVEL_EXPENSIVE','PRICE_LEVEL_VERY_EXPENSIVE'].indexOf(p.priceLevel)]||''};
+export const priceLow=g=>+(String(g.price).replace(/,/g,'').match(/\d+/)||[0])[0];
+// 營業時間：某一天、某個時段有沒有開（periods：day 0=星期日）
+export function openAt(g,date,slot){const P=g.periods;if(!P?.length)return null;const wd=new Date(date+'T12:00:00').getDay(),S={lunch:[11*60+30,13*60+30],dinner:[18*60,20*60],any:[0,24*60]}[slot||'any'];
+ for(const p of P){if(!p.open)continue;if(!p.close)return true;const od=p.open.day,cd=p.close.day,o=p.open.hour*60+(p.open.minute||0);let c=p.close.hour*60+(p.close.minute||0);
+  if(od!=wd&&!(cd==wd&&cd!=od))continue;if(od==wd){if(cd!=od)c=24*60;if(o<S[1]&&c>S[0])return true}else if(c>S[0])return true}return false}
+const nameOf=t=>String(t||'').trim();
+function card(p){const ll=p.location?[p.location.longitude,p.location.latitude]:null;if(!ll)return null;const type=nameOf(p.primaryTypeDisplayName?.text),n=nameOf(p.displayName?.text);
+ const g={id:p.id,n,ll,url:p.googleMapsUri||'',rating:+p.rating||0,count:+p.userRatingCount||0,price:price(p),cat:type,addr:p.shortFormattedAddress||p.formattedAddress||'',open:p.currentOpeningHours?.openNow??null,
+  status:p.businessStatus&&p.businessStatus!='OPERATIONAL'?'暫停營業':p.currentOpeningHours?.openNow===true?'營業中':p.currentOpeningHours?.openNow===false?'休息中':'',book:!!p.reservable,order:false,tags:[],img:'',
+  hours:p.regularOpeningHours?.weekdayDescriptions||[],periods:p.regularOpeningHours?.periods||[],phone:p.nationalPhoneNumber||'',site:p.websiteUri||''};
+ g.kind=kindOfCat(type||n);g.bucket=bucketOf(type,n);return g}
+// 你說的話裡有沒有地名：拿掉「附近、美食、找…」這些字後還剩東西，就當作地名（照地名找，不混進你現在的位置）
+const FILLER=/幫我|請|一下|找找?|搜尋|查|看看|我|附近的?|周邊|一帶|旁邊|有什麼|有沒有|哪裡有|推薦|好吃的?|美食|吃的|喝的|餐廳|餐館|小吃|晚餐|午餐|早餐|早午餐|宵夜|咖啡廳?|甜點|飲料|酒吧|火鍋|燒肉|拉麵|義大利麵|的|[，。？?!！\s]/g;
+export const placeWords=q=>String(q||'').replace(FILLER,'');
+export async function search(q,{ll,page=''}={}){const named=!!placeWords(q);const body={textQuery:String(q).trim()||'美食',languageCode:'zh-TW',regionCode:'TW',pageSize:20};
+ if(!named&&ll)body.locationBias={circle:{center:{latitude:ll[1],longitude:ll[0]},radius:1500}};if(page)body.pageToken=page;
+ const j=await post(body);return{items:(j.places||[]).map(card).filter(Boolean),next:j.nextPageToken||'',named,scope:named?placeWords(q):'你現在的位置附近'}}
