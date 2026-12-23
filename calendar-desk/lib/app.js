@@ -6,6 +6,7 @@ import * as MapWin from './map.js';
 import * as Agent from './agent.js';
 import {rich as richHTML} from './rich.js';
 import * as TRA from './brain/bin/tra.mjs';
+import * as Mail from './mail.js';
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const {parse,iso,day,add,p2}=Desk,{folder,png,SYM,TINT}=Art,W='日一二三四五六';
 let today=iso(new Date()),cur=today.slice(0,7),ev=new Map(),G={m:{},y:{}},hasG=false,fo={};
@@ -356,7 +357,36 @@ pages.home={w:352,h:560,html:()=>`<div class="hd up"><span class="lg"><img src="
 async function ask1(t){if(!t.trim())return;if(window.UB&&full&&!PANEL)return openFloat(t.trim());await open('chat');$('ti').value=t;$('tf').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))}
 pages.upd={w:352,h:250,html:()=>head('更新版本')+`<p class="up" style="--n:1;font-size:16px" id="uptx">正在檢查有沒有新版本…</p><p class="up hint" style="--n:2;margin-top:8px">現在是第 ${VERSION} 版。有新版本會直接裝好，畫面會重新整理一下，你的資料不會動。</p>`,ready(){checkUpd(true,true).then(m=>{if($('uptx'))$('uptx').textContent=m||'查完了。'})}};
 pages.chat={w:420,h:620,html:()=>head('跟阿照說話')+'<div id="slot" style="flex:1;min-height:0;display:flex"></div>',ready(){$('slot').append($('chat'));$('talk').scrollTop=1e6;$('ti').focus({preventScroll:true})}};
-pages.mail={w:400,h:330,html:()=>head('今日信箱')+`<p class="up" style="--n:1;font-size:16px">信箱還沒接上，這頁之後會把 Gmail、Outlook、Yahoo 排在一起。</p><p class="up hint" style="--n:2;margin-top:8px">先把三個帳號加進 Mac 的「郵件」，密碼只會打在 Mac 自己的視窗裡，我看不到。</p><div class="ft up" style="--n:3"><button class="go" id="mo">打開「郵件」</button></div>`,ready(){$('mo').onclick=async()=>{if(await allow())mac.openApp('Mail').catch(e=>tell(mac.why(e)))}}};
+pages.mail={w:400,h:640,html:()=>head('今日信箱',`<button class="chip mrl" id="mr" aria-label="重新讀一次">重讀</button>`)+`<div id="mb" class="mbx up" style="--n:1"><p class="mst">讀信中…</p></div>`,ready(){$('mr').onclick=()=>mailRender();$('mb').onclick=mailClick;mailRender()}};
+let MD=null;const mtime=t=>{const d=new Date(t*1000),n=new Date();if(d.toDateString()==n.toDateString())return d.toTimeString().slice(0,5);const y=new Date(n-864e5);if(d.toDateString()==y.toDateString())return'昨天';return`${d.getMonth()+1}/${d.getDate()}`};
+const MCOL=['#e3b475','#9fb0c8','#d98a6a','#a8c49a'];
+const mrow=(m,i)=>`<button class="mm ${m.k=='imp'?'hot':''} ${m.r?'':'un'}" data-mi="${i}"><i style="background:${MCOL[m.acc%4]}"></i><b>${E(m.nm||m.addr)}${m.tag?`<span class="mtg">${E(m.tag)}</span>`:''}</b><time>${mtime(m.t)}</time><p>${E(m.subj||'（沒有主旨）')}</p></button>`;
+async function mailRender(){const b=$('mb');if(!b)return;let st;try{st=await Mail.state()}catch(e){st='nofda'}
+ if(st!='ok'){b.innerHTML=`<p class="mst">第一次做這三步，之後我就自己讀信：</p>
+ <div class="mstep"><span class="n">1</span><div><b>在「郵件」加帳號</b><small>Gmail、Yahoo，密碼打在 Apple 的視窗</small></div><button class="go" data-ma="acc">加帳號</button></div>
+ <div class="mstep ${st=='noacct'?'done':''}"><span class="n">${st=='noacct'?'✓':'2'}</span><div><b>讓書桌能讀信</b><small>在「完整磁碟取用權限」打開 Übersicht</small></div><button class="go" data-ma="fda">打開那一頁</button></div>
+ <div class="mstep"><span class="n">3</span><div><b>做好了</b><small>按這裡重新檢查</small></div><button class="gh" data-ma="re">重新檢查</button></div>`;return}
+ try{MD=await Mail.inbox(3)}catch(e){b.innerHTML=`<p class="mst">讀信出錯：${E(String(e.message||e).slice(0,120))}</p><button class="gh" data-ma="re">再試一次</button>`;diag('mail',{e:String(e.message||e).slice(0,200)});return}
+ const L=MD.list,cnt=MD.acc.map((a,i)=>L.filter(m=>m.acc==i&&!m.r).length);
+ const imp=L.filter(m=>m.k=='imp'),norm=L.filter(m=>m.k=='norm'),ad=L.filter(m=>m.k=='ad');const ix=m=>L.indexOf(m);
+ b.innerHTML=`<div class="macc">${MD.acc.map((a,i)=>`<span><i style="background:${MCOL[i%4]}"></i>${E(a.name)}<b>${cnt[i]} 封未讀</b></span>`).join('')}</div>
+ <div class="msec">重要<em>${imp.length} 封</em></div><div class="ml">${imp.map(m=>mrow(m,ix(m))).join('')||'<p class="mst">沒有重要的信</p>'}</div>
+ <div class="msec">一般<em>${norm.length} 封</em></div><div class="ml">${norm.slice(0,30).map(m=>mrow(m,ix(m))).join('')}</div>
+ <div class="msec">廣告、通知<em>${ad.length} 封</em></div><div class="mfold"><span>收起 ${ad.length} 封${ad.filter(m=>!m.r).length?`（${ad.filter(m=>!m.r).length} 封未讀）`:''}</span><button class="gh" data-ma="ads">打開看</button><button class="go" data-ma="readads">全部標已讀</button></div><div class="ml" id="mads" hidden>${ad.slice(0,40).map(m=>mrow(m,ix(m))).join('')}</div>`}
+async function mailClick(e){const r=e.target.closest('[data-mi]'),a=e.target.closest('[data-ma]');
+ if(r&&MD){const m=MD.list[+r.dataset.mi];r.classList.remove('un');try{await Mail.show(m)}catch(x){tell('打不開這封：'+mac.why(x))}return}
+ if(!a)return;const k=a.dataset.ma;
+ if(k=='acc')return Mail.OPEN_ACC().catch(x=>tell(mac.why(x)));if(k=='fda')return Mail.OPEN_FDA().catch(x=>tell(mac.why(x)));if(k=='re')return mailRender();
+ if(k=='ads'){const d=$('mads');d.hidden=!d.hidden;a.textContent=d.hidden?'打開看':'收起來';return}
+ if(k=='readads'&&MD){const ids=MD.list.filter(m=>m.k=='ad'&&!m.r).map(m=>m.id);a.disabled=true;a.textContent='標記中…';try{await Mail.markRead(ids);a.textContent=`好了，${ids.length} 封`;setTimeout(mailRender,1500)}catch(x){a.disabled=false;a.textContent='全部標已讀';tell('沒標成功：'+mac.why(x))}}}
+// 信件提醒：每天早上 9 點整理今天的重要信；有重要的新信馬上冒出來（只讀，很快）
+async function mailTick(){if(PANEL||!full||!window.UB)return;try{if(await Mail.state()!='ok')return;const{list}=await Mail.inbox(1);const imp=list.filter(m=>m.k=='imp'&&!m.r);
+ const seen=+LS.get('mailSeen')||0,top=Math.max(0,...list.map(m=>m.id));if(!seen){LS.put('mailSeen',top);return}
+ const fresh=imp.filter(m=>m.id>seen);LS.put('mailSeen',Math.max(seen,top));const go=()=>openFloat('','mail');
+ const d=new Date(),day=d.toDateString();if(d.getHours()>=9&&LS.get('mailDay')!=day&&imp.length){LS.put('mailDay',day);
+  Zhao.say(`今天有 ${imp.length} 封重要的信：\n${imp.slice(0,5).map(m=>`- ${m.tag||'重要'}：${(m.nm||m.addr).slice(0,14)}・${m.subj.slice(0,24)}`).join('\n')}`,{mood:'happy',title:'早上的信',btns:[['看信',go,1],['打開第一封',()=>Mail.show(imp[0])]],ms:60000});return}
+ if(fresh.length){const m=fresh[0];Zhao.say(`新的重要信：${m.nm||m.addr}\n${m.subj}`,{mood:'alert',title:m.tag||'信',btns:[['打開這封',()=>Mail.show(m),1],['看信箱',go]],ms:60000})}}catch(e){diag('mailtick',{e:String(e.message||e).slice(0,160)})}}
+setInterval(mailTick,3*6e4);setTimeout(mailTick,25000);
 const jobline=()=>{const b=$('jl');if(b)b.innerHTML=[...jobs].map(([id,c])=>`<div class="row"><span class="spin"></span><span><b>${E(c.q)}</b><small>${E(c.now||'')}</small></span><button class="gh" style="min-height:34px" data-stop="${id}">停止</button></div>`).join('')};
 pages.web={w:430,h:560,html:()=>head('查資料')+`<form class="ask in up" style="--n:1" id="wf">${ic('find')}<input id="wq" autocomplete="off" aria-label="要查什麼" placeholder="想查什麼"><button class="go" style="min-height:36px;border-radius:11px">查</button></form><div id="jl"></div><p class="lb0 up" style="--n:2">${past.length?'查過的':'還沒有查過東西。'}</p><div class="sc"><div class="ls">${past.slice(0,12).map((x,i)=>row('doc',x.q,x.text.split('\n').find(l=>l.trim())||'',`${new Date(x.at).getMonth()+1}/${new Date(x.at).getDate()}`,`data-past="${i}" style="--n:${Math.min(i,5)+3}"`)).join('')}</div></div>`,
  ready(){jobline();$('wf').onsubmit=async e=>{e.preventDefault();const t=$('wq').value.trim();if(!t||!await allow())return;await open('chat');say(t,'me');research(t)};$('jl').onclick=e=>{const b=e.target.closest('[data-stop]');if(b)jobs.get(b.dataset.stop)?.abort()};$('pg').querySelector('.sc').onclick=async e=>{const b=e.target.closest('[data-past]');if(!b)return;const x=past[b.dataset.past];await open('chat');finishJob(say(''),x.q,x.text)}}};
@@ -462,14 +492,14 @@ async function openFloat(q='',pg=''){if(!window.UB||!full||PANEL)return open(pg|
 async function closeFloat(){try{await floatCmd('hide')}catch{}}
 // ---------- 阿照的大腦（桌面層）：真的會動手、有記憶、會派小幫手 ----------
 const CD='~/Library/Application Support/CalendarDesk',WS=CD+'/brain';let wsAbs='';
-const BRAIN_FILES=['CLAUDE.md','.claude/settings.json','.claude/agents/operator.md','.claude/agents/researcher.md','.claude/agents/vision.md','.claude/agents/developer.md','bin/desk','bin/guard','bin/web','bin/web.mjs','bin/webd.mjs','bin/rt-setup','bin/tra','bin/tra.mjs'];
+const BRAIN_FILES=['CLAUDE.md','.claude/settings.json','.claude/agents/operator.md','.claude/agents/researcher.md','.claude/agents/vision.md','.claude/agents/developer.md','bin/desk','bin/guard','bin/web','bin/web.mjs','bin/webd.mjs','bin/rt-setup','bin/tra','bin/tra.mjs','bin/mail'];
 // 把大腦的規則、小幫手、安全檢查放進阿照的工作資料夾；記憶本和 Ben 的改動清單不會被蓋掉
 async function setupBrain(){if(!window.UB||!full)return;try{if(set.name=='Ben'&&!LS.get('nameFix')){saveSet({name:''});LS.put('nameFix',1);location.reload();return}if(!LS.get('mc8')){try{const H0=await mac.homeDir(),f=H0+'/Library/Application Support/CalendarDesk/brain/my-changes.md';if(await desk.fs.exists(f)){await desk.fs.rename(f,f.replace('.md','-舊.md'))}}catch{}LS.put('mc8',1)}const H=await mac.homeDir();wsAbs=H+'/Library/Application Support/CalendarDesk/brain';brain.useBrain(desk,H);
  const k='b'+VERSION;if(LS.get('brainV')==k&&await desk.fs.exists(WS+'/bin/desk'))return;
  for(const d of['/.claude/agents','/bin','/uploads'])await desk.fs.mkdir(WS+d,{recursive:true});
  for(const f of BRAIN_FILES){let t=await(await fetch('brain/'+f,{cache:'no-store'})).text();if(f.endsWith('settings.json'))t=t.replace('__WS__',wsAbs);await desk.fs.writeFile(WS+'/'+f,t,'utf8')}
  for(const f of['memory.md','my-changes.md'])if(!await desk.fs.exists(WS+'/'+f))await desk.fs.writeFile(WS+'/'+f,await(await fetch('brain/'+f,{cache:'no-store'})).text(),'utf8');
- await desk.childProcess.exec(`/bin/chmod +x "${wsAbs}/bin/desk" "${wsAbs}/bin/guard" "${wsAbs}/bin/web" "${wsAbs}/bin/rt-setup" "${wsAbs}/bin/tra"; /bin/rm -f "${wsAbs}/bin/guard-web" "${wsAbs}/bin/guard-web.js" "${wsAbs}/../approve.json" "${wsAbs}/../confirm.json" "${wsAbs}/../web-tabs.json"`);LS.put('brainV',k);LS.put('brainRestart',1);LS.put('rtOK','')}catch(e){console.error(e)}}
+ await desk.childProcess.exec(`/bin/chmod +x "${wsAbs}/bin/desk" "${wsAbs}/bin/guard" "${wsAbs}/bin/web" "${wsAbs}/bin/rt-setup" "${wsAbs}/bin/tra" "${wsAbs}/bin/mail"; /bin/rm -f "${wsAbs}/bin/guard-web" "${wsAbs}/bin/guard-web.js" "${wsAbs}/../approve.json" "${wsAbs}/../confirm.json" "${wsAbs}/../web-tabs.json"`);LS.put('brainV',k);LS.put('brainRestart',1);LS.put('rtOK','')}catch(e){console.error(e)}}
 // 看不見的瀏覽器要用的 Node 和瀏覽器控制程式：沒裝好就裝（核對官方檢查碼，不用管理員密碼）
 let rtRun=null;async function rtSetup(){if(!window.UB||PANEL||!full)return;if(LS.get('rtOK')==VERSION)return'ok';return rtRun??=(async()=>{try{const r=String(await mac.run('/bin/bash',[wsAbs+'/bin/rt-setup'],'',600000)).trim();diag('rt',{r:r.slice(-160)});if(/ok$/.test(r))LS.put('rtOK',VERSION);return r}catch(e){diag('rt',{e:String(e.message||e).slice(0,200)});return'✗ '+String(e.message||e).slice(0,160)}finally{rtRun=null}})()}
 // 給大腦看的「現在狀態」：名字、版本、行程、目標、資料夾、設定
@@ -489,6 +519,7 @@ async function brainDump(){const r={};try{r.alive=await brain.alive()}catch{}
 async function selfTest(force){if(!window.UB||PANEL||!full)return;const k=VERSION+(SAFE()?'s':'');if(!force&&LS.get('selfT')==k)return;if(cur1||pendT.length){setTimeout(()=>selfTest(force),30000);return}LS.put('selfT',k);
  const R={v:VERSION,safe:SAFE(),at:new Date().toISOString()},put=()=>desk.fs.writeFile('~/Desktop/.calendar-desk-selftest.json',JSON.stringify(R,null,1),'utf8').catch(()=>{});let t=performance.now();
  try{const w=await jobWeather({place:'台中',days:1});R.weather={ok:true,ms:Math.round(performance.now()-t),text:w.slice(0,60)}}catch(e){R.weather={ok:false,e:String(e.message||e).slice(0,100)}}
+ try{t=performance.now();const st=await Mail.state();R.mail={st,ms:0};if(st=='ok'){const x=await Mail.inbox(3);R.mail={st,ms:Math.round(performance.now()-t),n:x.list.length,acc:x.acc.length,imp:x.list.filter(m=>m.k=='imp').length,ad:x.list.filter(m=>m.k=='ad').length,mid:x.list.filter(m=>m.mid).length}}}catch(e){R.mail={e:String(e.message||e).slice(0,200)}}
  try{t=performance.now();const r=await jobTrain('彰化到新烏日 明天 6點到8點');R.tra={ok:r.rows.length>0,ms:Math.round(performance.now()-t),n:r.rows.length,head:r.text.split('\n').slice(0,3)}}catch(e){R.tra={ok:false,e:String(e.message||e).slice(0,160)}}
  if(!SAFE()){t=performance.now();const j=await route1('明天台中會下雨嗎');R.router={ok:j?.job=='weather',ms:Math.round(performance.now()-t),ans:j}}
  t=performance.now();try{await ensureBrain();const res=new Promise(ok=>{selfT=ok;setTimeout(()=>{if(selfT===ok){selfT=null;ok(null)}},90000)});lastSend='self';await brain.send('（系統自我測試，不是 Ben 在問：不要用任何工具，只回「OK」兩個字。）');const r=await res;R.brain={ok:!!r&&!r.err,ms:Math.round(performance.now()-t),...(r||{timeout:true})}}catch(e){R.brain={ok:false,e:String(e.message||e).slice(0,120)}}
@@ -534,7 +565,7 @@ let ibOn=false;async function watchInbox(){if(!window.UB||!full||ibOn)return;ibO
     if(end>=0){wait=150;for(const l of body.slice(0,end).split('\n')){pos+=enc.encode(l).length+1;LS.put('ibPos',{at:pos,t:Date.now()});const t=l.trim();if(t)try{inbox(JSON.parse(t))}catch(e){console.error(e)}}}else LS.put('ibPos',{at:pos,t:Date.now()})}}
   catch(e){wait=2000}setTimeout(tick,wait)};tick()}
 async function inbox(a){const U=[];switch(a.do){
- case'view':{const v={month:'month',week:'week',day:'day',today:'today',year:'year',todo:'todo',map:'map',tidy:'tidy',cal:'cal'}[a.v];if(v)view(v);break}
+ case'view':{if(a.v=='mail'){openFloat('','mail');break}const v={month:'month',week:'week',day:'day',today:'today',year:'year',todo:'todo',map:'map',tidy:'tidy',cal:'cal'}[a.v];if(v)view(v);break}
  case'layout':autoLayout(true);break;
  case'webtest':webTest(true);break;
   case'me':meForm();break;
@@ -676,7 +707,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=45,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=46,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 // 阿照視窗裡按「更新版本」：請桌面那邊去查、去裝（只有桌面那邊能換檔案、重新整理），等它回答
@@ -707,7 +738,7 @@ async function afterUpdate(){const u=LS.get('justUpd');if(!u)return;LS.put('just
  try{const m=await desk.fs.readFile(WS+'/my-changes.md','utf8');if(!/\n[^#\s].*：/.test(m))return;
   await brain.agent('桌面工具剛更新成新版本，Ben 之前叫你改過的地方被新版蓋掉了。請照 my-changes.md 把每一項重新套用到新版程式上（新版已經有的就跳過），照工程師的規則做（先 desk backup，改完 reload）。不用問 Ben。最後用一句話說重新套用了哪些。',{cwd:wsAbs,onStep:()=>{}}).then(r=>Zhao.say(r.text.slice(0,140),'happy',9000))}catch(e){console.error(e)}}
 // ---------- 搬到桌面層（Übersicht）：永遠在其他視窗後面、可以點；畫面和功能跟這裡同一套 ----------
-const UBF=['index.html','app.js','art.js','brain.js','mac.js','panel.js','parse.js','zhao.js','map.js','mapcat.js','agent.js','forms.js','ub.js','float.jxa.js','img/lens.webp'];
+const UBF=['index.html','app.js','art.js','brain.js','mac.js','mail.js','panel.js','parse.js','zhao.js','map.js','mapcat.js','agent.js','forms.js','ub.js','float.jxa.js','img/lens.webp'];
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
 async function moveToUeb(force){if(window.UB||!full||LS.get('moved3')||moving||(LS.get('noMove')&&!force))return;moving=1;try{note('正在把行事曆搬到桌面層（Übersicht），大約一分鐘…');diag('move',{step:'start'});
  const app=await mac.installUeb();if(!app)throw new Error('Übersicht 沒有裝好');diag('move',{step:'app'});

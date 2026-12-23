@@ -1,0 +1,16 @@
+#!/bin/bash
+# 讀 Ben 的信（只讀，從 Mac「郵件」的索引拿，不到一秒）。
+# 用法：mail            最近 3 天收件匣
+#       mail 關鍵字      找寄件人或主旨有這個字的信（最近 60 天）
+#       mail unread     所有未讀
+DB=$(ls -d "$HOME"/Library/Mail/V*/MailData/"Envelope Index" 2>/dev/null | sort -V | tail -1)
+[ -n "$DB" ] || { echo "✗ 讀不到信：書桌還沒拿到讀信權限，或「郵件」還沒加帳號。請 Ben 打開「今日信箱」照步驟按。"; exit 1; }
+D="(case when m.date_received<1000000000 then m.date_received+978307200 else m.date_received end)"
+Q=$(printf '%s' "$1" | sed "s/'/''/g")
+if [ -z "$1" ]; then W="$D > strftime('%s','now')-3*86400"; L=60
+elif [ "$1" = unread ]; then W="m.read=0"; L=80
+else W="(s.subject like '%$Q%' or a.address like '%$Q%' or a.comment like '%$Q%') and $D > strftime('%s','now')-60*86400"; L=40; fi
+/usr/bin/sqlite3 -readonly -separator ' | ' "$DB" "select '- '||datetime($D,'unixepoch','localtime'), case m.read when 0 then '未讀' else '已讀' end, coalesce(nullif(a.comment,''),a.address), coalesce(s.subject,'（沒有主旨）')
+ from messages m join mailboxes mb on mb.ROWID=m.mailbox left join addresses a on a.ROWID=m.sender left join subjects s on s.ROWID=m.subject
+ where m.deleted=0 and lower(mb.url) like '%/inbox' and $W order by $D desc limit $L" 2>&1 | sed 's/Error.*authoriz.*/✗ 書桌還沒拿到讀信權限，請 Ben 打開「今日信箱」照步驟按。/'
+echo "（要打開某封給 Ben 看：desk '{\"do\":\"view\",\"v\":\"mail\"}'）"

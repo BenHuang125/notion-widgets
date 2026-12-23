@@ -1,6 +1,6 @@
 {
- "v": 45,
- "notes": "阿照視窗裡面也換成浮雕暗底（首頁、聊天、按鈕、輸入框、地圖卡片），修好回答裡一個框套一個框",
+ "v": 46,
+ "notes": "今日信箱接上 Mac「郵件」：Gmail、Yahoo 排在一起，重要的排前面、廣告收起來，點一封就打開；每天 9 點和重要新信會提醒；阿照能用 mail 查信",
  "files": [
   "index.jsx",
   "lib/agent.js",
@@ -15,6 +15,7 @@
   "lib/brain/CLAUDE.md",
   "lib/brain/bin/desk",
   "lib/brain/bin/guard",
+  "lib/brain/bin/mail",
   "lib/brain/bin/rt-setup",
   "lib/brain/bin/tra",
   "lib/brain/bin/tra.mjs",
@@ -51,6 +52,7 @@
   "lib/img/rf-zip.webp",
   "lib/index.html",
   "lib/mac.js",
+  "lib/mail.js",
   "lib/map.js",
   "lib/mapcat.js",
   "lib/panel.js",
