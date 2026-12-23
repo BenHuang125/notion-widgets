@@ -357,65 +357,60 @@ pages.home={w:352,h:560,html:()=>`<div class="hd up"><span class="lg"><img src="
 async function ask1(t){if(!t.trim())return;if(window.UB&&full&&!PANEL)return openFloat(t.trim());await open('chat');$('ti').value=t;$('tf').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))}
 pages.upd={w:352,h:250,html:()=>head('更新版本')+`<p class="up" style="--n:1;font-size:16px" id="uptx">正在檢查有沒有新版本…</p><p class="up hint" style="--n:2;margin-top:8px">現在是第 ${VERSION} 版。有新版本會直接裝好，畫面會重新整理一下，你的資料不會動。</p>`,ready(){checkUpd(true,true).then(m=>{if($('uptx'))$('uptx').textContent=m||'查完了。'})}};
 pages.chat={w:420,h:620,html:()=>head('跟阿照說話')+'<div id="slot" style="flex:1;min-height:0;display:flex"></div>',ready(){$('slot').append($('chat'));$('talk').scrollTop=1e6;$('ti').focus({preventScroll:true})}};
-pages.mail={w:400,h:640,html:()=>head('今日信箱',`<button class="chip mrl" id="mr" aria-label="重新讀一次">重讀</button>`)+`<div id="mb" class="mbx up" style="--n:1"><p class="mst">讀信中…</p></div>`,ready(){$('mr').onclick=()=>mailRender();$('mb').onclick=mailClick;mailRender()}};
+pages.mail={w:400,h:640,html:()=>head('今日信箱',`<button class="chip mrl" id="mr" aria-label="重新讀一次">重讀</button>`)+`<div id="mb" class="mbx up" style="--n:1"><p class="mst">讀信中…</p></div>`,ready(){$('mr').onclick=()=>mailRender(true);$('mb').onclick=mailClick;mailRender()}};
 let MD=null;const mtime=t=>{const d=new Date(t*1000),n=new Date();if(d.toDateString()==n.toDateString())return d.toTimeString().slice(0,5);const y=new Date(n-864e5);if(d.toDateString()==y.toDateString())return'昨天';return`${d.getMonth()+1}/${d.getDate()}`};
 const MCOL=['#e3b475','#9fb0c8','#d98a6a','#a8c49a'];
 const mrow=(m,i)=>`<button class="mm ${m.k=='imp'?'hot':''} ${m.r?'':'un'}" data-mi="${i}"><i style="background:${MCOL[m.acc%4]}"></i><b>${E(m.nm||m.addr)}${m.tag?`<span class="mtg">${E(m.tag)}</span>`:''}</b><time>${mtime(m.t)}</time><p>${E(m.subj||'（沒有主旨）')}</p></button>`;
-async function mailRender(){const b=$('mb');if(!b)return;let st;try{st=await Mail.state()}catch(e){st='nofda'}
- if(st!='ok'){b.innerHTML=`<p class="mst">第一次做這三步，之後我就自己讀信：</p>
- <div class="mstep"><span class="n">1</span><div><b>在「郵件」加帳號</b><small>Gmail、Yahoo，密碼打在 Apple 的視窗</small></div><button class="go" data-ma="acc">加帳號</button></div>
- <div class="mstep ${st=='noacct'?'done':''}"><span class="n">${st=='noacct'?'✓':'2'}</span><div><b>讓書桌能讀信</b><small>在「完整磁碟取用權限」打開 Übersicht</small></div><button class="go" data-ma="fda">打開那一頁</button></div>
- <div class="mstep"><span class="n">3</span><div><b>做好了</b><small>按這裡重新檢查</small></div><button class="gh" data-ma="re">重新檢查</button></div>`;return}
- try{MD=await Mail.inbox(3)}catch(e){b.innerHTML=`<p class="mst">讀信出錯：${E(String(e.message||e).slice(0,120))}</p><button class="gh" data-ma="re">再試一次</button>`;diag('mail',{e:String(e.message||e).slice(0,200)});return}
- const L=MD.list,cnt=MD.acc.map((a,i)=>L.filter(m=>m.acc==i&&!m.r).length);
- const imp=L.filter(m=>m.k=='imp'),norm=L.filter(m=>m.k=='norm'),ad=L.filter(m=>m.k=='ad');const ix=m=>L.indexOf(m);
- b.innerHTML=`<div class="macc">${MD.acc.map((a,i)=>`<span><i style="background:${MCOL[i%4]}"></i>${E(a.name)}<b>${cnt[i]} 封未讀</b></span>`).join('')}</div>
- <div class="msec">重要<em>${imp.length} 封</em></div><div class="ml">${imp.map(m=>mrow(m,ix(m))).join('')||'<p class="mst">沒有重要的信</p>'}</div>
- <div class="msec">一般<em>${norm.length} 封</em></div><div class="ml">${norm.slice(0,30).map(m=>mrow(m,ix(m))).join('')}</div>
- <div class="msec">廣告、通知<em>${ad.length} 封</em></div><div class="mfold"><span>收起 ${ad.length} 封${ad.filter(m=>!m.r).length?`（${ad.filter(m=>!m.r).length} 封未讀）`:''}</span><button class="gh" data-ma="ads">打開看</button><button class="go" data-ma="readads">全部標已讀</button></div><div class="ml" id="mads" hidden>${ad.slice(0,40).map(m=>mrow(m,ix(m))).join('')}</div>`}
+// Gmail 還沒連上時：一個按鈕直接打開連線頁，一個按鈕重新檢查
+const mailSetup=st=>`<p class="mst">${st=='login'?'這台 Mac 的 Claude 還沒登入，登入後我就能讀 Gmail。':'Gmail 還沒連上（或連線過期了）。按「連 Gmail」，在打開的頁面按「連接」並登入 Google，就好了。'}</p>
+ <div class="mstep"><span class="n">1</span><div><b>連 Gmail</b><small>Google 官方的連線，只准我讀信和整理，不會寄信或刪信</small></div><button class="go" data-ma="conn">連 Gmail</button></div>
+ <div class="mstep"><span class="n">2</span><div><b>連好了</b><small>按這裡重新檢查</small></div><button class="gh" data-ma="re">重新檢查</button></div>`;
+const mailSecs=(L,lim)=>{const imp=L.filter(m=>m.k=='imp'),norm=L.filter(m=>m.k=='norm'),ad=L.filter(m=>m.k=='ad'),ix=m=>MD.list.indexOf(m);
+ return(imp.length?`<div class="msec">重要<em>${imp.length} 封</em></div><div class="ml">${imp.map(m=>mrow(m,ix(m))).join('')}</div>`:'<div class="msec">重要<em>0 封</em></div><p class="mst">沒有重要的信</p>')
+ +(norm.length?`<div class="msec">一般<em>${norm.length} 封</em></div><div class="ml">${norm.slice(0,lim).map(m=>mrow(m,ix(m))).join('')}</div>`:'')
+ +(ad.length?`<div class="msec">廣告、通知<em>${ad.length} 封</em></div><div class="mfold"><span>收起 ${ad.length} 封${ad.filter(m=>!m.r).length?`（${ad.filter(m=>!m.r).length} 封未讀）`:''}</span><button class="gh" data-ma="ads">打開看</button><button class="go" data-ma="readads">全部標已讀並封存</button></div><div class="ml" id="mads" hidden>${ad.slice(0,60).map(m=>mrow(m,ix(m))).join('')}</div>`:'')};
+async function mailRender(force){const b=$('mb');if(!b)return;
+ if(!MD){let st;try{st=await Mail.state()}catch{st='nogmail'}if(st!='ok'){b.innerHTML=mailSetup(st);return}}
+ try{MD=await Mail.inbox(7,!!force)}catch(e){if(e.code=='nogmail'||e.code=='login'){b.innerHTML=mailSetup(e.code);diag('mail',{e:e.code,info:e.info});return}b.innerHTML=`<p class="mst">讀信出錯：${E(mac.why?mac.why(e):String(e.message||e)).slice(0,120)}</p><button class="gh" data-ma="re">再試一次</button>`;diag('mail',{e:String(e.message||e).slice(0,200)});return}
+ const L=MD.list;b.innerHTML=`<div class="macc"><span><i style="background:${MCOL[0]}"></i>${E(MD.acc[0]?.name||'Gmail')}<b>${L.filter(m=>!m.r).length} 封未讀</b></span><span>${E(mtime(MD.at/1000))} 更新</span></div>`+mailSecs(L,30);
+ if(!force&&Date.now()-MD.at>5*6e4)setTimeout(()=>mailRender(true),300)}
 async function mailClick(e){const r=e.target.closest('[data-mi]'),a=e.target.closest('[data-ma]');
  if(r&&MD){const m=MD.list[+r.dataset.mi];r.classList.remove('un');try{await Mail.show(m)}catch(x){tell('打不開這封：'+mac.why(x))}return}
  if(!a)return;const k=a.dataset.ma;
- if(k=='acc')return Mail.OPEN_ACC().catch(x=>tell(mac.why(x)));if(k=='fda')return Mail.OPEN_FDA().catch(x=>tell(mac.why(x)));if(k=='re')return mailRender();
+ if(k=='conn')return Mail.OPEN_CONNECT().catch(x=>tell(mac.why(x)));if(k=='re'){MD=null;return vw=='mail'?($('ev').innerHTML='',mailFull(true)):mailRender(true)}
  if(k=='ads'){const d=$('mads');d.hidden=!d.hidden;a.textContent=d.hidden?'打開看':'收起來';return}
- if(k=='readads'&&MD){const ids=MD.list.filter(m=>m.k=='ad'&&!m.r).map(m=>m.id);a.disabled=true;a.textContent='標記中…';try{await Mail.markRead(ids);a.textContent=`好了，${ids.length} 封`;setTimeout(()=>{if(vw=='mail'){$('ev').innerHTML='';mailFull()}else mailRender()},1500)}catch(x){a.disabled=false;a.textContent='全部標已讀';tell('沒標成功：'+mac.why(x))}}}
-// 信箱（大版面）：左邊信件清單（可依信箱篩、搜尋），右邊看選到的那封
-
-async function mailFull(){const b=$('ev');if(!b)return;let st;try{st=await Mail.state()}catch{st='nofda'}
- if(st!='ok'){b.innerHTML=`<div class="evset"><div class="micro">MAIL · 信箱</div><h3>接上信箱，三步就好</h3>
- <div class="mstep"><span class="n">1</span><div><b>在「郵件」加帳號</b><small>Gmail、Yahoo，密碼打在 Apple 的視窗</small></div><button class="go" data-ma="acc">加帳號</button></div>
- <div class="mstep ${st=='noacct'?'done':''}"><span class="n">${st=='noacct'?'✓':'2'}</span><div><b>讓書桌能讀信</b><small>在「完整磁碟取用權限」打開 Übersicht</small></div><button class="go" data-ma="fda">打開那一頁</button></div>
- <div class="mstep"><span class="n">3</span><div><b>做好了</b><small>按這裡重新檢查</small></div><button class="gh" data-ma="re">重新檢查</button></div></div>`;return}
+ if(k=='readads'&&MD){const ids=MD.list.filter(m=>m.k=='ad').map(m=>m.id);a.disabled=true;a.textContent='整理中…';try{await Mail.markRead(ids,true);a.textContent=`好了，${ids.length} 封`;setTimeout(()=>{if(vw=='mail')evDraw();else mailRender()},1200)}catch(x){a.disabled=false;a.textContent='全部標已讀並封存';tell('沒整理成功：'+mac.why(x))}}}
+// 信箱（大版面）：左邊信件清單（可搜尋），右邊看選到的那封
+async function mailFull(force){const b=$('ev');if(!b)return;
+ if(!MD){let st;try{st=await Mail.state()}catch{st='nogmail'}if(st!='ok'){b.innerHTML=`<div class="evset"><div class="micro">MAIL · 信箱</div><h3>接上 Gmail</h3>${mailSetup(st)}</div>`;return}}
  if(!b.querySelector('.evl'))b.innerHTML=`<div class="evl"><div class="evh"><div class="micro">MAIL · 信箱</div><input class="in evq" id="evq" placeholder="找寄件人或主旨" autocomplete="off"><button class="gh" data-ma="re">重讀</button></div><div class="evacc" id="evacc"></div><div class="evlist" id="evlist"></div></div><div class="evr" id="evr"></div>`;
- try{MD=await Mail.inbox(7)}catch(e){$('evlist').innerHTML=`<p class="mst">讀信出錯：${E(String(e.message||e).slice(0,120))}</p>`;return}
- mailImp=MD.list.filter(m=>m.k=='imp'&&!m.r).length;side();evDraw()}
+ try{MD=await Mail.inbox(7,!!force)}catch(e){if(e.code=='nogmail'||e.code=='login'){b.innerHTML=`<div class="evset"><div class="micro">MAIL · 信箱</div><h3>接上 Gmail</h3>${mailSetup(e.code)}</div>`;return}$('evlist').innerHTML=`<p class="mst">讀信出錯：${E(String(e.message||e).slice(0,120))}</p><button class="gh" data-ma="re">再試一次</button>`;return}
+ mailImp=MD.list.filter(m=>m.k=='imp'&&!m.r).length;side();evDraw();
+ if(!force&&Date.now()-MD.at>5*6e4)setTimeout(()=>mailFull(true),300)}
 function evDraw(){if(!MD||!$('evlist'))return;const L=MD.list,q=EF.q.trim().toLowerCase();
- $('evacc').innerHTML=[`<button class="${EF.acc<0?'on':''}" data-ea="-1">全部<b>${L.filter(m=>!m.r).length}</b></button>`,...MD.acc.map((a,i)=>`<button class="${EF.acc==i?'on':''}" data-ea="${i}"><i style="background:${MCOL[i%4]}"></i>${E(a.name)}<b>${L.filter(m=>m.acc==i&&!m.r).length}</b></button>`)].join('');
- const F=L.filter(m=>(EF.acc<0||m.acc==EF.acc)&&(!q||`${m.nm} ${m.addr} ${m.subj}`.toLowerCase().includes(q))),ix=m=>L.indexOf(m);
- const sec=(t,A,open=true)=>A.length?`<div class="msec">${t}<em>${A.length} 封</em></div><div class="ml">${A.slice(0,open?60:0).map(m=>mrow(m,ix(m))).join('')}</div>`:'';
- const ad=F.filter(m=>m.k=='ad');
- $('evlist').innerHTML=sec('重要',F.filter(m=>m.k=='imp'))+sec('一般',F.filter(m=>m.k=='norm'))+(ad.length?`<div class="msec">廣告、通知<em>${ad.length} 封</em></div><div class="mfold"><span>收起 ${ad.length} 封</span><button class="gh" data-ma="ads">打開看</button><button class="go" data-ma="readads">全部標已讀</button></div><div class="ml" id="mads" hidden>${ad.slice(0,60).map(m=>mrow(m,ix(m))).join('')}</div>`:'')||'<p class="mst">沒有符合的信</p>';
+ $('evacc').innerHTML=`<button class="on" data-ea="-1"><i style="background:${MCOL[0]}"></i>${E(MD.acc[0]?.name||'Gmail')}<b>${L.filter(m=>!m.r).length}</b></button><span class="evat">${E(mtime(MD.at/1000))} 更新</span>`;
+ const F=L.filter(m=>!q||`${m.nm} ${m.addr} ${m.subj} ${m.sm}`.toLowerCase().includes(q));
+ $('evlist').innerHTML=F.length?mailSecs(F,60):'<p class="mst">沒有符合的信</p>';
  for(const r of $('evlist').querySelectorAll('[data-mi]'))r.classList.toggle('sel',+r.dataset.mi==EF.sel);evSide()}
 function evSide(){const r=$('evr');if(!r)return;const m=MD?.list[EF.sel];
  if(!m){const imp=(MD?.list||[]).filter(x=>x.k=='imp'&&!x.r);r.innerHTML=`<div class="micro">TODAY · 今天要看的</div><h3>${imp.length?`${imp.length} 封重要的信還沒讀`:'重要的信都讀完了'}</h3>${imp.slice(0,6).map(x=>`<button class="evpick" data-mi="${MD.list.indexOf(x)}"><b>${E(x.tag||'重要')}</b><span>${E((x.nm||x.addr).slice(0,16))}・${E(x.subj.slice(0,30))}</span></button>`).join('')}`;return}
- r.innerHTML=`<div class="micro">${E(MD.acc[m.acc]?.name||'')}</div><h3>${E(m.subj||'（沒有主旨）')}</h3><div class="evmeta"><b>${E(m.nm||m.addr)}</b><span>${E(m.addr)}</span><time>${new Date(m.t*1000).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</time>${m.tag?`<span class="mtg">${E(m.tag)}</span>`:''}</div>${m.sm?`<p class="evsum">${E(m.sm)}</p>`:''}<div class="evbt"><button class="go" data-ma="open">在「郵件」打開這封</button><button class="gh" data-ma="ask">請阿照幫我看</button></div>`}
-$('ev')?.addEventListener('click',async e=>{const ea=e.target.closest('[data-ea]'),r=e.target.closest('[data-mi]'),a=e.target.closest('[data-ma]');
- if(ea){EF.acc=+ea.dataset.ea;EF.sel=-1;return evDraw()}
+ r.innerHTML=`<div class="micro">${E(MD.acc[0]?.name||'Gmail')}</div><h3>${E(m.subj||'（沒有主旨）')}</h3><div class="evmeta"><b>${E(m.nm||m.addr)}</b><span>${E(m.addr)}</span><time>${new Date(m.t*1000).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</time>${m.tag?`<span class="mtg">${E(m.tag)}</span>`:''}</div>${m.sm?`<p class="evsum">${E(m.sm)}</p>`:''}<div class="evbt"><button class="go" data-ma="open">在 Gmail 打開這封</button><button class="gh" data-ma="ask">請阿照幫我看</button><button class="gh" data-ma="arch">封存這封</button></div>`}
+$('ev')?.addEventListener('click',async e=>{const r=e.target.closest('[data-mi]'),a=e.target.closest('[data-ma]');
  if(r&&MD){EF.sel=+r.dataset.mi;r.classList.remove('un');for(const x of $('evlist').querySelectorAll('.sel'))x.classList.remove('sel');$('evlist').querySelector(`[data-mi="${EF.sel}"]`)?.classList.add('sel');return evSide()}
  if(!a)return;const k=a.dataset.ma,m=MD?.list[EF.sel];
  if(k=='open'&&m){try{await Mail.show(m)}catch(x){tell('打不開這封：'+mac.why(x))}return}
- if(k=='ask'&&m){openFloat(`幫我看這封信，重點是什麼、要我做什麼：${m.nm||m.addr}「${m.subj}」（${new Date(m.t*1000).toLocaleDateString('zh-TW')}）`);return}
- if(k=='re'){MD=null;$('ev').innerHTML='';return mailFull()}
+ if(k=='ask'&&m){openFloat(`用 Gmail 讀這封信（threadId ${m.id}），告訴我重點是什麼、要我做什麼：${m.nm||m.addr}「${m.subj}」`);return}
+ if(k=='arch'&&m){a.disabled=true;a.textContent='封存中…';try{await Mail.markRead([m.id],true);EF.sel=-1;evDraw()}catch(x){a.disabled=false;a.textContent='封存這封';tell('沒封存成功：'+mac.why(x))}return}
  return mailClick(e)});
 $('ev')?.addEventListener('input',e=>{if(e.target.id=='evq'){EF.q=e.target.value;evDraw()}});
-// 信件提醒：每天早上 9 點整理今天的重要信；有重要的新信馬上冒出來（只讀，很快）
-async function mailTick(){if(PANEL||!full||!window.UB)return;try{if(await Mail.state()!='ok')return;const{list}=await Mail.inbox(1);const imp=list.filter(m=>m.k=='imp'&&!m.r);
- const seen=+LS.get('mailSeen')||0,top=Math.max(0,...list.map(m=>m.id));if(!seen){LS.put('mailSeen',top);return}
- const fresh=imp.filter(m=>m.id>seen);LS.put('mailSeen',Math.max(seen,top));const go=()=>{window.deskShow?.();view('mail')};mailImp=imp.length;side();
+// 信件提醒：每 10 分鐘直接問 Gmail 一次；每天早上 9 點整理今天的重要信；有重要的新信馬上冒出來
+async function mailTick(){if(PANEL||!full||!window.UB)return;try{const D0=await Mail.inbox(7,true);MD=D0;const list=D0.list,imp=list.filter(m=>m.k=='imp'&&!m.r);
+ const seen=+LS.get('mailSeenT')||0,top=Math.max(0,...list.map(m=>m.t));if(!seen){LS.put('mailSeenT',top);return}
+ const fresh=imp.filter(m=>m.t>seen);LS.put('mailSeenT',Math.max(seen,top));const go=()=>{window.deskShow?.();view('mail')};mailImp=imp.length;side();if(vw=='mail')evDraw();
  const d=new Date(),day=d.toDateString();if(d.getHours()>=9&&LS.get('mailDay')!=day&&imp.length){LS.put('mailDay',day);
   Zhao.say(`今天有 ${imp.length} 封重要的信：\n${imp.slice(0,5).map(m=>`- ${m.tag||'重要'}：${(m.nm||m.addr).slice(0,14)}・${m.subj.slice(0,24)}`).join('\n')}`,{mood:'happy',title:'早上的信',btns:[['看信',go,1],['打開第一封',()=>Mail.show(imp[0])]],ms:60000});return}
- if(fresh.length){const m=fresh[0];Zhao.say(`新的重要信：${m.nm||m.addr}\n${m.subj}`,{mood:'alert',title:m.tag||'信',btns:[['打開這封',()=>Mail.show(m),1],['看信箱',go]],ms:60000})}}catch(e){diag('mailtick',{e:String(e.message||e).slice(0,160)})}}
-setInterval(mailTick,3*6e4);setTimeout(mailTick,25000);
+ if(fresh.length){const m=fresh[0];Zhao.say(`新的重要信：${m.nm||m.addr}\n${m.subj}`,{mood:'alert',title:m.tag||'信',btns:[['打開這封',()=>Mail.show(m),1],['看信箱',go]],ms:60000})}}catch(e){diag('mailtick',{e:e.code||String(e.message||e).slice(0,160),info:e.info})}}
+setInterval(mailTick,10*6e4);setTimeout(mailTick,30000);
 const jobline=()=>{const b=$('jl');if(b)b.innerHTML=[...jobs].map(([id,c])=>`<div class="row"><span class="spin"></span><span><b>${E(c.q)}</b><small>${E(c.now||'')}</small></span><button class="gh" style="min-height:34px" data-stop="${id}">停止</button></div>`).join('')};
 pages.web={w:430,h:560,html:()=>head('查資料')+`<form class="ask in up" style="--n:1" id="wf">${ic('find')}<input id="wq" autocomplete="off" aria-label="要查什麼" placeholder="想查什麼"><button class="go" style="min-height:36px;border-radius:11px">查</button></form><div id="jl"></div><p class="lb0 up" style="--n:2">${past.length?'查過的':'還沒有查過東西。'}</p><div class="sc"><div class="ls">${past.slice(0,12).map((x,i)=>row('doc',x.q,x.text.split('\n').find(l=>l.trim())||'',`${new Date(x.at).getMonth()+1}/${new Date(x.at).getDate()}`,`data-past="${i}" style="--n:${Math.min(i,5)+3}"`)).join('')}</div></div>`,
  ready(){jobline();$('wf').onsubmit=async e=>{e.preventDefault();const t=$('wq').value.trim();if(!t||!await allow())return;await open('chat');say(t,'me');research(t)};$('jl').onclick=e=>{const b=e.target.closest('[data-stop]');if(b)jobs.get(b.dataset.stop)?.abort()};$('pg').querySelector('.sc').onclick=async e=>{const b=e.target.closest('[data-past]');if(!b)return;const x=past[b.dataset.past];await open('chat');finishJob(say(''),x.q,x.text)}}};
@@ -521,14 +516,14 @@ async function openFloat(q='',pg=''){if(!window.UB||!full||PANEL)return open(pg|
 async function closeFloat(){try{await floatCmd('hide')}catch{}}
 // ---------- 阿照的大腦（桌面層）：真的會動手、有記憶、會派小幫手 ----------
 const CD='~/Library/Application Support/CalendarDesk',WS=CD+'/brain';let wsAbs='';
-const BRAIN_FILES=['CLAUDE.md','.claude/settings.json','.claude/agents/operator.md','.claude/agents/researcher.md','.claude/agents/vision.md','.claude/agents/developer.md','bin/desk','bin/guard','bin/web','bin/web.mjs','bin/webd.mjs','bin/rt-setup','bin/tra','bin/tra.mjs','bin/mail'];
+const BRAIN_FILES=['CLAUDE.md','.claude/settings.json','.claude/agents/operator.md','.claude/agents/researcher.md','.claude/agents/vision.md','.claude/agents/developer.md','bin/desk','bin/guard','bin/web','bin/web.mjs','bin/webd.mjs','bin/rt-setup','bin/tra','bin/tra.mjs'];
 // 把大腦的規則、小幫手、安全檢查放進阿照的工作資料夾；記憶本和 Ben 的改動清單不會被蓋掉
 async function setupBrain(){if(!window.UB||!full)return;try{if(set.name=='Ben'&&!LS.get('nameFix')){saveSet({name:''});LS.put('nameFix',1);location.reload();return}if(!LS.get('mc8')){try{const H0=await mac.homeDir(),f=H0+'/Library/Application Support/CalendarDesk/brain/my-changes.md';if(await desk.fs.exists(f)){await desk.fs.rename(f,f.replace('.md','-舊.md'))}}catch{}LS.put('mc8',1)}const H=await mac.homeDir();wsAbs=H+'/Library/Application Support/CalendarDesk/brain';brain.useBrain(desk,H);
  const k='b'+VERSION;if(LS.get('brainV')==k&&await desk.fs.exists(WS+'/bin/desk'))return;
  for(const d of['/.claude/agents','/bin','/uploads'])await desk.fs.mkdir(WS+d,{recursive:true});
  for(const f of BRAIN_FILES){let t=await(await fetch('brain/'+f,{cache:'no-store'})).text();if(f.endsWith('settings.json'))t=t.replace('__WS__',wsAbs);await desk.fs.writeFile(WS+'/'+f,t,'utf8')}
  for(const f of['memory.md','my-changes.md'])if(!await desk.fs.exists(WS+'/'+f))await desk.fs.writeFile(WS+'/'+f,await(await fetch('brain/'+f,{cache:'no-store'})).text(),'utf8');
- await desk.childProcess.exec(`/bin/chmod +x "${wsAbs}/bin/desk" "${wsAbs}/bin/guard" "${wsAbs}/bin/web" "${wsAbs}/bin/rt-setup" "${wsAbs}/bin/tra" "${wsAbs}/bin/mail"; /bin/rm -f "${wsAbs}/bin/guard-web" "${wsAbs}/bin/guard-web.js" "${wsAbs}/../approve.json" "${wsAbs}/../confirm.json" "${wsAbs}/../web-tabs.json"`);LS.put('brainV',k);LS.put('brainRestart',1);LS.put('rtOK','')}catch(e){console.error(e)}}
+ await desk.childProcess.exec(`/bin/chmod +x "${wsAbs}/bin/desk" "${wsAbs}/bin/guard" "${wsAbs}/bin/web" "${wsAbs}/bin/rt-setup" "${wsAbs}/bin/tra"; /bin/rm -f "${wsAbs}/bin/mail" "${wsAbs}/bin/guard-web" "${wsAbs}/bin/guard-web.js" "${wsAbs}/../approve.json" "${wsAbs}/../confirm.json" "${wsAbs}/../web-tabs.json"`);LS.put('brainV',k);LS.put('brainRestart',1);LS.put('rtOK','')}catch(e){console.error(e)}}
 // 看不見的瀏覽器要用的 Node 和瀏覽器控制程式：沒裝好就裝（核對官方檢查碼，不用管理員密碼）
 let rtRun=null;async function rtSetup(){if(!window.UB||PANEL||!full)return;if(LS.get('rtOK')==VERSION)return'ok';return rtRun??=(async()=>{try{const r=String(await mac.run('/bin/bash',[wsAbs+'/bin/rt-setup'],'',600000)).trim();diag('rt',{r:r.slice(-160)});if(/ok$/.test(r))LS.put('rtOK',VERSION);return r}catch(e){diag('rt',{e:String(e.message||e).slice(0,200)});return'✗ '+String(e.message||e).slice(0,160)}finally{rtRun=null}})()}
 // 給大腦看的「現在狀態」：名字、版本、行程、目標、資料夾、設定
@@ -548,7 +543,7 @@ async function brainDump(){const r={};try{r.alive=await brain.alive()}catch{}
 async function selfTest(force){if(!window.UB||PANEL||!full)return;const k=VERSION+(SAFE()?'s':'');if(!force&&LS.get('selfT')==k)return;if(cur1||pendT.length){setTimeout(()=>selfTest(force),30000);return}LS.put('selfT',k);
  const R={v:VERSION,safe:SAFE(),at:new Date().toISOString()},put=()=>desk.fs.writeFile('~/Desktop/.calendar-desk-selftest.json',JSON.stringify(R,null,1),'utf8').catch(()=>{});let t=performance.now();
  try{const w=await jobWeather({place:'台中',days:1});R.weather={ok:true,ms:Math.round(performance.now()-t),text:w.slice(0,60)}}catch(e){R.weather={ok:false,e:String(e.message||e).slice(0,100)}}
- try{t=performance.now();const st=await Mail.state();R.mail={st,ms:0};if(st=='ok'){const x=await Mail.inbox(3);R.mail={st,ms:Math.round(performance.now()-t),n:x.list.length,acc:x.acc.length,imp:x.list.filter(m=>m.k=='imp').length,ad:x.list.filter(m=>m.k=='ad').length,mid:x.list.filter(m=>m.mid).length}}}catch(e){R.mail={e:String(e.message||e).slice(0,200)}}
+ try{t=performance.now();const x=await Mail.inbox(7,true);R.mail={st:'ok',ms:Math.round(performance.now()-t),n:x.list.length,total:x.total,unread:x.list.filter(m=>!m.r).length,imp:x.list.filter(m=>m.k=='imp').length,ad:x.list.filter(m=>m.k=='ad').length}}catch(e){R.mail={st:e.code||'err',ms:Math.round(performance.now()-t),e:String(e.message||e).slice(0,200),info:e.info}}
  try{t=performance.now();const r=await jobTrain('彰化到新烏日 明天 6點到8點');R.tra={ok:r.rows.length>0,ms:Math.round(performance.now()-t),n:r.rows.length,head:r.text.split('\n').slice(0,3)}}catch(e){R.tra={ok:false,e:String(e.message||e).slice(0,160)}}
  if(!SAFE()){t=performance.now();const j=await route1('明天台中會下雨嗎');R.router={ok:j?.job=='weather',ms:Math.round(performance.now()-t),ans:j}}
  t=performance.now();try{await ensureBrain();const res=new Promise(ok=>{selfT=ok;setTimeout(()=>{if(selfT===ok){selfT=null;ok(null)}},90000)});lastSend='self';await brain.send('（系統自我測試，不是 Ben 在問：不要用任何工具，只回「OK」兩個字。）');const r=await res;R.brain={ok:!!r&&!r.err,ms:Math.round(performance.now()-t),...(r||{timeout:true})}}catch(e){R.brain={ok:false,e:String(e.message||e).slice(0,120)}}
@@ -736,7 +731,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=47,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=48,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 // 阿照視窗裡按「更新版本」：請桌面那邊去查、去裝（只有桌面那邊能換檔案、重新整理），等它回答

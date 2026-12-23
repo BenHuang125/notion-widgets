@@ -1,6 +1,6 @@
 {
- "v": 47,
- "notes": "信箱變成左邊的一個大版面：左邊信件清單（分重要、一般、廣告，能依信箱篩、搜尋），右邊看選到的那封、一鍵在郵件打開或請阿照看",
+ "v": 48,
+ "notes": "信箱改成直接連你的 Gmail（不再經過「郵件」App、不下載信）；阿照聊天也能直接讀 Gmail、幫你封存；不會寄信或刪信",
  "files": [
   "index.jsx",
   "lib/agent.js",
@@ -15,7 +15,6 @@
   "lib/brain/CLAUDE.md",
   "lib/brain/bin/desk",
   "lib/brain/bin/guard",
-  "lib/brain/bin/mail",
   "lib/brain/bin/rt-setup",
   "lib/brain/bin/tra",
   "lib/brain/bin/tra.mjs",

@@ -1,5 +1,5 @@
 // 變色龍的大腦：在背景叫這台 Mac 上的 Claude Code 做事。只管「怎麼叫、怎麼停、怎麼收結果」，不管畫面。
-// 安全：每次只給這裡列出的工具，沒列的一律不能用；不載入使用者的外掛、連接器和設定。
+// 安全：每次只給這裡列出的工具，沒列的一律不能用；連接器只准用 Gmail 的讀信和整理（寄信、刪信擋掉）。
 let D=null,home='',bin='';
 export const useBrain=(d,h)=>{D=d;home=h};
 // 這幾個環境變數會讓它誤以為沒登入，或改用另外計費的金鑰
@@ -47,11 +47,16 @@ export const say=e=>({missing:'這台 Mac 找不到 Claude Code，所以我還�
 // ---------- 阿照的大腦（桌面層版）：真的會動手的助理 ----------
 // 在阿照自己的工作資料夾裡跑 Claude Code：會下指令、讀寫檔案、上網、看圖、派小幫手（.claude/agents 裡的）。
 // 規則和小幫手寫在那個資料夾的 CLAUDE.md；危險的指令由 bin/guard 擋下。對話接續用 session。
-const TOOLS='Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,Task,Agent,TodoWrite';
+// Gmail：直接用 Ben 在 claude.ai 連好的 Gmail（Google 官方連線），只准讀、加標籤、封存；寄信、回信、轉寄、丟垃圾桶一律擋掉
+const GM='mcp__claude_ai_Gmail__';
+export const GM_READ=['search_threads','get_thread','get_message','list_labels'].map(x=>GM+x);
+export const GM_ORG=['label_thread','unlabel_thread','label_message','unlabel_message','create_label'].map(x=>GM+x);
+const GM_NO=['send_message','reply','forward','create_draft','update_draft','delete_draft','trash_thread','trash_message','apply_sensitive_thread_label','apply_sensitive_message_label','mark_thread_spam','mark_message_spam','delete_label','update_label','download_gmail_attachment'].map(x=>GM+x).join(',');
+const TOOLS='Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,Task,Agent,TodoWrite,'+[...GM_READ,...GM_ORG].join(',');
 export async function agent(prompt,{cwd,session='',model='sonnet',turns=80,onStep,onText,onInit,signal}={}){
  await find();let text='',last=null,sid=session;
  const args=['-p','--output-format','stream-json','--verbose','--include-partial-messages','--model',model,'--max-turns',String(turns),
-  '--allowedTools',TOOLS,'--permission-mode','dontAsk','--setting-sources','project','--settings',HOOKS(cwd),'--strict-mcp-config','--mcp-config','{"mcpServers":{}}','--add-dir',home,'--no-chrome'];
+  '--allowedTools',TOOLS,'--disallowedTools',GM_NO,'--permission-mode','dontAsk','--setting-sources','project','--settings',HOOKS(cwd),'--add-dir',home,'--no-chrome'];
  if(session)args.push('--resume',session);
  const r=await claude(args,{input:prompt,cwd,idle:240000,max:1.8e6,signal,onLine:m=>{
   if(m.type=='system'&&m.subtype=='init'&&m.session_id){sid=m.session_id;onInit?.(sid)}
@@ -68,7 +73,7 @@ export async function agent(prompt,{cwd,session='',model='sonnet',turns=80,onSte
 // 送話：寫一行到 brain-in.jsonl；它的每個動作、每段文字都寫進 brain-out.jsonl，畫面從上次讀到的地方接著讀。
 const q=s=>"'"+String(s).replace(/'/g,"'\\''")+"'";
 const LIVE_ARGS=(m,ws)=>['-p','--input-format','stream-json','--output-format','stream-json','--verbose','--include-partial-messages','--model',m,'--max-turns','200',
- '--allowedTools',TOOLS,'--permission-mode','dontAsk','--setting-sources','project','--settings',HOOKS(ws),'--strict-mcp-config','--mcp-config','{"mcpServers":{}}','--add-dir',home,'--no-chrome'];
+ '--allowedTools',TOOLS,'--disallowedTools',GM_NO,'--permission-mode','dontAsk','--setting-sources','project','--settings',HOOKS(ws),'--add-dir',home,'--no-chrome'];
 // 一直開著的大腦可以有好幾個（阿照本人、分流用的小腦袋），各自一個資料夾、各自的輸入輸出檔
 export function live(argsOf){let W='',reader=null,onEv=null;
 
@@ -111,3 +116,17 @@ const main=live();export const{daemon,follow,unfollow,send,interrupt,alive,brain
 // 分流用的小腦袋：最快的模型、不給任何工具、每次只回一行 JSON（規則在它資料夾的 CLAUDE.md）
 export const ROUTER_ARGS=(m,ws)=>['-p','--input-format','stream-json','--output-format','stream-json','--verbose','--model',m,'--max-turns','1','--tools','','--permission-mode','dontAsk','--setting-sources','project','--strict-mcp-config','--mcp-config','{"mcpServers":{}}','--disable-slash-commands','--no-chrome','--no-session-persistence','--settings','{"alwaysThinkingEnabled":false,"env":{"MAX_THINKING_TOKENS":"0"}}'];
 export const router=live(ROUTER_ARGS);
+
+// ---------- Gmail 直接連線（不經過「郵件」App、不下載信）----------
+// 叫一次最快的模型，只准用 Gmail 的工具；信的內容直接從 Gmail 回來的原始資料拿（不讓模型重打，免得打錯）。
+// 回傳 {ok, raw:[工具回來的 JSON], servers:[連線狀態], text}
+export async function gmail(prompt,{tools=GM_READ,model='haiku',idle=60000,turns=8}={}){await find();const raw=[];let init=null,last=null;
+ const args=['-p','--output-format','stream-json','--verbose','--model',model,'--max-turns',String(turns),'--tools','','--allowedTools',tools.join(','),'--disallowedTools',GM_NO,
+  '--permission-mode','dontAsk','--setting-sources','project','--disable-slash-commands','--no-chrome','--no-session-persistence','--settings','{"alwaysThinkingEnabled":false}'];
+ const r=await claude(args,{input:prompt,idle,max:180000,onLine:m=>{
+  if(m.type=='system'&&m.subtype=='init')init=m;
+  if(m.type=='user')for(const b of m.message?.content||[])if(b.type=='tool_result'){const c=Array.isArray(b.content)?b.content.map(x=>x.text||'').join(''):String(b.content||'');try{raw.push(JSON.parse(c))}catch{raw.push({text:c.slice(0,400)})}}
+  if(m.type=='result')last=m}});
+ const servers=(init?.mcp_servers||[]).map(x=>({name:x.name,status:x.status})),gtools=(init?.tools||[]).filter(t=>/gmail/i.test(t));
+ if(!last)throw E(/log ?in|auth/i.test(r.out+r.err)?'login':'failed',(r.err||r.out).trim().slice(0,200));
+ return{ok:!last.is_error,raw,servers,gtools,text:String(last.result||'').trim()}}
