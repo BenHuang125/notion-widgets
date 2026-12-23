@@ -51,12 +51,14 @@ export const say=e=>({missing:'這台 Mac 找不到 Claude Code，所以我還�
 // ---------- 阿照的大腦（桌面層版）：真的會動手的助理 ----------
 // 在阿照自己的工作資料夾裡跑 Claude Code：會下指令、讀寫檔案、上網、看圖、派小幫手（.claude/agents 裡的）。
 // 規則和小幫手寫在那個資料夾的 CLAUDE.md；危險的指令由 bin/guard 擋下。對話接續用 session。
-// Gmail：直接用 Ben 在 claude.ai 連好的 Gmail（Google 官方連線），只准讀、加標籤、封存；寄信、回信、轉寄、丟垃圾桶一律擋掉
+// Gmail：直接用 Ben 在 claude.ai 連好的 Gmail（Google 官方連線），准讀、加標籤、封存、Ben 明說時丟垃圾桶；寄信、回信、轉寄、永久刪除一律擋掉
 const GM='mcp__claude_ai_Gmail__';
 export const GM_READ=['search_threads','get_thread','get_message','list_labels'].map(x=>GM+x);
 export const GM_ORG=['label_thread','unlabel_thread','label_message','unlabel_message','create_label'].map(x=>GM+x);
-const GM_NO=['send_message','reply','forward','create_draft','update_draft','delete_draft','trash_thread','trash_message','apply_sensitive_thread_label','apply_sensitive_message_label','mark_thread_spam','mark_message_spam','delete_label','update_label','download_gmail_attachment'].map(x=>GM+x).join(',');
-const TOOLS='Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,Task,Agent,TodoWrite,'+[...GM_READ,...GM_ORG].join(',');
+// 丟垃圾桶（Gmail 垃圾桶 30 天內救得回來）：只有 Ben 明說要刪時才用，規則寫在 CLAUDE.md
+const GM_TRASH=['trash_thread','trash_message','untrash_thread','untrash_message'].map(x=>GM+x);
+const GM_NO=['send_message','reply','forward','create_draft','update_draft','delete_draft','apply_sensitive_thread_label','apply_sensitive_message_label','mark_thread_spam','mark_message_spam','delete_label','update_label','download_gmail_attachment'].map(x=>GM+x).join(',');
+const TOOLS='Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,Task,Agent,TodoWrite,'+[...GM_READ,...GM_ORG,...GM_TRASH].join(',');
 export async function agent(prompt,{cwd,session='',model='sonnet',turns=80,onStep,onText,onInit,signal}={}){
  await find();let text='',last=null,sid=session;
  const args=['-p','--output-format','stream-json','--verbose','--include-partial-messages','--model',model,'--max-turns',String(turns),
@@ -101,7 +103,10 @@ function follow(cwd,from,on){unfollow();onEv=on;const me={};reader=me;let pos=Ma
  const tick=async()=>{if(reader!==me)return;let wait=800;dbg.ticks++;dbg.pos=pos;
   try{const r=await D.childProcess.exec(`cd ${q(cwd)} && touch brain-out.jsonl && s=$(wc -c < brain-out.jsonl | tr -d ' ') && f=${pos} && { [ "$f" -le "$s" ] || f=0; } && echo "@@$f" && tail -c +$((f+1)) brain-out.jsonl | head -c 300000`);
    if(reader!==me)return;const o=r.stdout||'',k=o.indexOf('\n');if(o.startsWith('@@')&&k>0){pos=+o.slice(2,k)||0;const body=o.slice(k+1),end=body.lastIndexOf('\n');
-    if(end>=0){wait=60;for(const l of body.slice(0,end).split('\n')){pos+=enc.encode(l).length+1;dbg.lines++;if(!l.trim())continue;let m;try{m=JSON.parse(l)}catch{continue}try{onEv?.(m,pos)}catch(x){console.error(x)}}}}}
+    if(end>=0){wait=60;for(const l of body.slice(0,end).split('\n')){pos+=enc.encode(l).length+1;dbg.lines++;if(!l.trim())continue;let m;try{m=JSON.parse(l)}catch{continue}try{onEv?.(m,pos)}catch(x){console.error(x)}}}
+    // 一整行超過 30 萬字（例如工具回來一大包資料、截圖）：以前會卡在這行永遠讀不過去，畫面就一直「還在做」。改成單獨把這一行整行讀完
+    else if(enc.encode(body).length>=290000){const f0=pos,r2=await D.childProcess.exec(`cd ${q(cwd)} && tail -c +$((${f0}+1)) brain-out.jsonl | head -n 1 | head -c 40000000`);if(reader!==me)return;const L=(r2.stdout||'');
+     if(L.endsWith('\n')){const l=L.slice(0,-1);pos=f0+enc.encode(l).length+1;dbg.lines++;dbg.big=(dbg.big||0)+1;wait=30;let m=null;try{m=JSON.parse(l)}catch{}if(m)try{onEv?.(m,pos)}catch(x){console.error(x)}}}}}
   catch(x){wait=2000;dbg.err=String(x?.message||x).slice(0,120)}
   if(reader===me)setTimeout(tick,wait)};
  tick();return me}
