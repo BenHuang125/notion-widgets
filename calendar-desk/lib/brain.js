@@ -16,7 +16,11 @@ function proc(cmd,args,{input='',idle=60000,max=9e5,onLine,signal,cwd}={}){retur
  p.on('close',code=>{if(onLine&&rest.trim())try{onLine(JSON.parse(rest))}catch{}end(ok,{code,out,err})});
  (input?p.stdin.write(input):Promise.resolve()).then(()=>p.stdin.end()).catch(()=>{});
 })}
-const claude=(args,o)=>proc('/usr/bin/env',[...ENV,bin,...args],o);
+// MCP_CONNECTION_NONBLOCKING=0：背景模式先等 claude.ai 連好的服務（Gmail）載好再開始（不然第一句話時清單還是空的）
+const NB=['MCP_CONNECTION_NONBLOCKING=0'];
+const claude=(args,o)=>proc('/usr/bin/env',[...ENV,...NB,bin,...args],o);
+// 讀哪些設定：'project' 或 'user,project'（有些版本只有讀 user 設定時才載入 claude.ai 的服務）；試過哪個拿得到 Gmail 就記住
+let SRC='project';export const setSrc=v=>{if(v=='project'||v=='user,project')SRC=v};export const getSrc=()=>SRC;
 async function find(){if(bin)return bin;for(const p of['/.local/bin/claude','/.claude/local/claude'].map(x=>home+x).concat('/opt/homebrew/bin/claude','/usr/local/bin/claude'))if(await D.fs.exists(p))return bin=p;
  const r=await proc('/bin/zsh',['-lc','command -v claude'],{idle:15000}).catch(()=>null),p=r?.out.trim().split('\n').pop();if(p?.startsWith('/'))return bin=p;throw E('missing')}
 export async function status(){await find();const v=await claude(['--version'],{idle:20000}),a=await claude(['auth','status'],{idle:20000});let j={};try{j=JSON.parse(a.out)}catch{}
@@ -56,7 +60,7 @@ const TOOLS='Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,Task,Agent,TodoWr
 export async function agent(prompt,{cwd,session='',model='sonnet',turns=80,onStep,onText,onInit,signal}={}){
  await find();let text='',last=null,sid=session;
  const args=['-p','--output-format','stream-json','--verbose','--include-partial-messages','--model',model,'--max-turns',String(turns),
-  '--allowedTools',TOOLS,'--disallowedTools',GM_NO,'--permission-mode','dontAsk','--setting-sources','project','--settings',HOOKS(cwd),'--add-dir',home,'--no-chrome'];
+  '--allowedTools',TOOLS,'--disallowedTools',GM_NO,'--permission-mode','dontAsk','--setting-sources',SRC,'--settings',HOOKS(cwd),'--add-dir',home,'--no-chrome'];
  if(session)args.push('--resume',session);
  const r=await claude(args,{input:prompt,cwd,idle:240000,max:1.8e6,signal,onLine:m=>{
   if(m.type=='system'&&m.subtype=='init'&&m.session_id){sid=m.session_id;onInit?.(sid)}
@@ -73,12 +77,12 @@ export async function agent(prompt,{cwd,session='',model='sonnet',turns=80,onSte
 // 送話：寫一行到 brain-in.jsonl；它的每個動作、每段文字都寫進 brain-out.jsonl，畫面從上次讀到的地方接著讀。
 const q=s=>"'"+String(s).replace(/'/g,"'\\''")+"'";
 const LIVE_ARGS=(m,ws)=>['-p','--input-format','stream-json','--output-format','stream-json','--verbose','--include-partial-messages','--model',m,'--max-turns','200',
- '--allowedTools',TOOLS,'--disallowedTools',GM_NO,'--permission-mode','dontAsk','--setting-sources','project','--settings',HOOKS(ws),'--add-dir',home,'--no-chrome'];
+ '--allowedTools',TOOLS,'--disallowedTools',GM_NO,'--permission-mode','dontAsk','--setting-sources',SRC,'--settings',HOOKS(ws),'--add-dir',home,'--no-chrome'];
 // 一直開著的大腦可以有好幾個（阿照本人、分流用的小腦袋），各自一個資料夾、各自的輸入輸出檔
-export function live(argsOf){let W='',reader=null,onEv=null;
+export function live(argsOf){let W='',reader=null,onEv=null,dbg={ticks:0,lines:0,err:'',pos:0};
 
 // 叫醒大腦：已經在跑就沿用（不打斷手上的事）；restart=true 時重開（例如規則換新了，而且它閒著）
-async function daemon({cwd,model='opus',restart=false}={}){await find();W=cwd;const env=ENV.filter(x=>x!='-u').map(k=>'-u '+k).join(' '),id=Date.now();
+async function daemon({cwd,model='opus',restart=false}={}){await find();W=cwd;const env=ENV.filter(x=>x!='-u').map(k=>'-u '+k).join(' ')+' '+NB.join(' '),id=Date.now();
  const run=`${[...(argsOf||LIVE_ARGS)(model,cwd)].map(q).join(' ')}`;
  const sh=`cd ${q(cwd)} || exit 1
 P=brain.pid; alive(){ [ -f $P ] && kill -0 "$(cat $P)" 2>/dev/null; }
@@ -94,11 +98,11 @@ sleep 0.2; echo started`;
 // 每秒短短問一次「紀錄本有沒有新的」（不用一直開著的接收線：在 Übersicht 裡那種線會無聲無息斷掉）
 // pos 是讀到的位元組位置；只吃完整的行，半行留到下次；記著的位置比檔案大（檔案換新過）就從頭讀
 function follow(cwd,from,on){unfollow();onEv=on;const me={};reader=me;let pos=Math.max(0,from|0);const enc=new TextEncoder();
- const tick=async()=>{if(reader!==me)return;let wait=800;
+ const tick=async()=>{if(reader!==me)return;let wait=800;dbg.ticks++;dbg.pos=pos;
   try{const r=await D.childProcess.exec(`cd ${q(cwd)} && touch brain-out.jsonl && s=$(wc -c < brain-out.jsonl | tr -d ' ') && f=${pos} && { [ "$f" -le "$s" ] || f=0; } && echo "@@$f" && tail -c +$((f+1)) brain-out.jsonl | head -c 300000`);
    if(reader!==me)return;const o=r.stdout||'',k=o.indexOf('\n');if(o.startsWith('@@')&&k>0){pos=+o.slice(2,k)||0;const body=o.slice(k+1),end=body.lastIndexOf('\n');
-    if(end>=0){wait=60;for(const l of body.slice(0,end).split('\n')){pos+=enc.encode(l).length+1;if(!l.trim())continue;let m;try{m=JSON.parse(l)}catch{continue}try{onEv?.(m,pos)}catch(x){console.error(x)}}}}}
-  catch(x){wait=2000}
+    if(end>=0){wait=60;for(const l of body.slice(0,end).split('\n')){pos+=enc.encode(l).length+1;dbg.lines++;if(!l.trim())continue;let m;try{m=JSON.parse(l)}catch{continue}try{onEv?.(m,pos)}catch(x){console.error(x)}}}}}
+  catch(x){wait=2000;dbg.err=String(x?.message||x).slice(0,120)}
   if(reader===me)setTimeout(tick,wait)};
  tick();return me}
 function unfollow(){reader=null}
@@ -111,8 +115,8 @@ async function interrupt(){await D.fs.appendFile(W+'/brain-in.jsonl',JSON.string
 async function alive(){try{const r=await D.childProcess.exec(`cd ${q(W)} && [ -f brain.pid ] && kill -0 "$(cat brain.pid)" 2>/dev/null && echo yes || echo no`);return /yes/.test(r.stdout)}catch{return true}}
 async function brainErr(){try{return(await D.fs.readFile(W+'/brain-err.log','utf8')).slice(-400)}catch{return''}}
 
-return{daemon,follow,unfollow,send,interrupt,alive,brainErr}}
-const main=live();export const{daemon,follow,unfollow,send,interrupt,alive,brainErr}=main;
+return{daemon,follow,unfollow,send,interrupt,alive,brainErr,dbg:()=>({...dbg,following:!!reader})}}
+const main=live();export const{daemon,follow,unfollow,send,interrupt,alive,brainErr,dbg}=main;
 // 分流用的小腦袋：最快的模型、不給任何工具、每次只回一行 JSON（規則在它資料夾的 CLAUDE.md）
 export const ROUTER_ARGS=(m,ws)=>['-p','--input-format','stream-json','--output-format','stream-json','--verbose','--model',m,'--max-turns','1','--tools','','--permission-mode','dontAsk','--setting-sources','project','--strict-mcp-config','--mcp-config','{"mcpServers":{}}','--disable-slash-commands','--no-chrome','--no-session-persistence','--settings','{"alwaysThinkingEnabled":false,"env":{"MAX_THINKING_TOKENS":"0"}}'];
 export const router=live(ROUTER_ARGS);
@@ -120,16 +124,19 @@ export const router=live(ROUTER_ARGS);
 // ---------- Gmail 直接連線（不經過「郵件」App、不下載信）----------
 // 叫一次最快的模型，只准用 Gmail 的工具；信的內容直接從 Gmail 回來的原始資料拿（不讓模型重打，免得打錯）。
 // 回傳 {ok, raw:[工具回來的 JSON], servers:[連線狀態], text}
-export async function gmail(prompt,{tools=GM_READ,model='haiku',idle=60000,turns=8}={}){await find();const raw=[];let init=null,last=null;
+export let onSrc=null;export const setOnSrc=f=>onSrc=f;
+export async function gmail(prompt,o={}){const g=await gmail1(prompt,o,SRC);if(g.gmailOn)return g;
+ const alt=SRC=='project'?'user,project':'project',h=await gmail1(prompt,o,alt);if(h.gmailOn){SRC=alt;onSrc?.(alt);return h}return{...g,tried:[SRC,alt],alt:{servers:h.servers}}}
+async function gmail1(prompt,{tools=GM_READ,model='haiku',idle=60000,turns=8}={},src){await find();const raw=[];let init=null,last=null;
  const args=['-p','--output-format','stream-json','--verbose','--model',model,'--max-turns',String(turns),'--tools','','--allowedTools',tools.join(','),'--disallowedTools',GM_NO,
-  '--permission-mode','dontAsk','--setting-sources','project','--disable-slash-commands','--no-chrome','--no-session-persistence','--settings','{"alwaysThinkingEnabled":false}'];
+  '--permission-mode','dontAsk','--setting-sources',src,'--disable-slash-commands','--no-chrome','--no-session-persistence','--settings','{"alwaysThinkingEnabled":false}'];
  const r=await claude(args,{input:prompt,idle,max:180000,onLine:m=>{
   if(m.type=='system'&&m.subtype=='init')init=m;
   if(m.type=='user')for(const b of m.message?.content||[])if(b.type=='tool_result'){const c=Array.isArray(b.content)?b.content.map(x=>x.text||'').join(''):String(b.content||'');try{raw.push(JSON.parse(c))}catch{raw.push({text:c.slice(0,400)})}}
   if(m.type=='result')last=m}});
  const servers=(init?.mcp_servers||[]).map(x=>({name:x.name,status:x.status})),gtools=(init?.tools||[]).filter(t=>/gmail/i.test(t));
  if(!last)throw E(/log ?in|auth/i.test(r.out+r.err)?'login':'failed',(r.err||r.out).trim().slice(0,200));
- return{ok:!last.is_error,raw,servers,gtools,text:String(last.result||'').trim()}}
+ return{ok:!last.is_error,raw,servers,gtools,src,gmailOn:servers.some(x=>/gmail/i.test(x.name)&&x.status=='connected')||gtools.length>0,text:String(last.result||'').trim()}}
 // 檢查用：這台 Mac 的 Claude 版本、登入方式、看得到哪些連好的服務（只讀，不改任何設定）
 export async function diagMcp(){await find();const o={bin};const T=(s,n=1500)=>String(s||'').trim().slice(-n);
  try{const v=await claude(['--version'],{idle:20000});o.version=T(v.out,80)}catch(e){o.version='ERR '+e.code}
@@ -138,5 +145,5 @@ export async function diagMcp(){await find();const o={bin};const T=(s,n=1500)=>S
  const probe=async(extra)=>{let init=null;const args=['-p','--output-format','stream-json','--verbose','--model','haiku','--max-turns','1','--tools','','--permission-mode','dontAsk','--no-session-persistence','--no-chrome'];
   try{const r=await proc('/usr/bin/env',[...ENV,...extra,bin,...args],{input:'只回 OK',idle:90000,max:120000,onLine:m=>{if(m.type=='system'&&m.subtype=='init')init=m}});
    return{servers:(init?.mcp_servers||[]).map(x=>x.name+':'+x.status),gtools:(init?.tools||[]).filter(t=>/gmail/i.test(t)).length,apiKeySource:init?.apiKeySource,err:init?'':T(r.err+r.out,300)}}catch(e){return{err:'ERR '+e.code}}};
- o.probe=await probe([]);o.probeNoSearch=await probe(['ENABLE_TOOL_SEARCH=false']);
+ o.probe=await probe(NB);o.probeNoSearch=await probe([...NB,'ENABLE_TOOL_SEARCH=false']);o.src=SRC;
  return o}

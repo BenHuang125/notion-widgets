@@ -543,11 +543,11 @@ async function brainDump(){const r={};try{r.alive=await brain.alive()}catch{}
 async function selfTest(force){if(!window.UB||PANEL||!full)return;const k=VERSION+(SAFE()?'s':'');if(!force&&LS.get('selfT')==k)return;if(cur1||pendT.length){setTimeout(()=>selfTest(force),30000);return}LS.put('selfT',k);
  const R={v:VERSION,safe:SAFE(),at:new Date().toISOString()},put=()=>desk.fs.writeFile('~/Desktop/.calendar-desk-selftest.json',JSON.stringify(R,null,1),'utf8').catch(()=>{});let t=performance.now();
  try{const w=await jobWeather({place:'台中',days:1});R.weather={ok:true,ms:Math.round(performance.now()-t),text:w.slice(0,60)}}catch(e){R.weather={ok:false,e:String(e.message||e).slice(0,100)}}
- try{t=performance.now();const x=await Mail.inbox(7,true);R.mail={st:'ok',ms:Math.round(performance.now()-t),n:x.list.length,total:x.total,unread:x.list.filter(m=>!m.r).length,imp:x.list.filter(m=>m.k=='imp').length,ad:x.list.filter(m=>m.k=='ad').length}}catch(e){R.mail={st:e.code||'err',ms:Math.round(performance.now()-t),e:String(e.message||e).slice(0,200),info:e.info}}
+ try{t=performance.now();const x=await Mail.inbox(7,true);R.mail={st:'ok',ms:Math.round(performance.now()-t),n:x.list.length,total:x.total,unread:x.list.filter(m=>!m.r).length,imp:x.list.filter(m=>m.k=='imp').length,ad:x.list.filter(m=>m.k=='ad').length}}catch(e){R.mail={st:e.code||'err',ms:Math.round(performance.now()-t),e:String(e.message||e).slice(0,200),info:e.info,src:brain.getSrc()}}
  try{t=performance.now();const r=await jobTrain('彰化到新烏日 明天 6點到8點');R.tra={ok:r.rows.length>0,ms:Math.round(performance.now()-t),n:r.rows.length,head:r.text.split('\n').slice(0,3)}}catch(e){R.tra={ok:false,e:String(e.message||e).slice(0,160)}}
  if(!SAFE()){t=performance.now();const j=await route1('明天台中會下雨嗎');R.router={ok:j?.job=='weather',ms:Math.round(performance.now()-t),ans:j}}
  t=performance.now();try{await ensureBrain();const res=new Promise(ok=>{selfT=ok;setTimeout(()=>{if(selfT===ok){selfT=null;ok(null)}},90000)});lastSend='self';await brain.send('（系統自我測試，不是 Ben 在問：不要用任何工具，只回「OK」兩個字。）');const r=await res;R.brain={ok:!!r&&!r.err,ms:Math.round(performance.now()-t),...(r||{timeout:true})}}catch(e){R.brain={ok:false,e:String(e.message||e).slice(0,120)}}
- if(selfSeen.length)R.brain.seen=selfSeen.slice(0,30);selfSeen=[];
+ R.brain.seen=selfSeen.slice(0,30);selfSeen=[];R.brain.follow=brain.dbg();R.brain.bPos=bPos;
  try{await put();R.mcp=await brain.diagMcp()}catch(e){R.mcp={e:String(e.message||e).slice(0,160)}}
  if(!R.brain.ok||R.router&&!R.router.ok)R.dump=await brainDump();await put();
  if(R.brain.ok){LS.put('goodV',VERSION);return}
@@ -733,7 +733,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=49,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=50,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 // 阿照視窗裡按「更新版本」：請桌面那邊去查、去裝（只有桌面那邊能換檔案、重新整理），等它回答
@@ -814,7 +814,7 @@ $('g8').onclick=()=>{$('set').close();$('b-art').click()};
 $('g6').onclick=async()=>{if(!await allow())return;const v=!onDesk;if(v&&!over){await desk.permissions.request(['overlay']).catch(()=>{});await states();if(!over)return tell('沒有允許，所以沒有貼上去。')}LS.put('desk',v?1:0);await mac.stay(v).catch(()=>{});$('set').close();stick()};
 $('g7').onclick=async()=>{if(!await allow())return;const m=await setLogin(!LS.get('login'));if(m)tell(m)};
 async function begin(){$('hg').disabled=true;await desk.permissions.request(['full-access','overlay','menu-bar','notifications','shortcuts']).catch(()=>({}));await states();if(!full){const s=await desk.permissions.state().catch(()=>({}));return hi('還差一個允許','沒有這個權限，就不能整理檔案和寫進行事曆。','再開一次',s['full-access']=='denied'?async()=>{await desk.permissions.manage().catch(()=>{});await states();if(full){await start();setup()}}:begin)}await start();await setup()}
-async function start(){if(!full)return;try{shot=await mac.shotsOn()}catch{}drawSet();await refreshFolders();count();autoTidy();syncSoon();brain.useBrain(desk,await mac.homeDir());if(!LS.get('icon'))mac.iconSize(64).then(()=>LS.put('icon',64)).catch(e=>console.error(e));setTimeout(checkBrain,4000);if(LS.get('look')!=3)mac.wallpaper(wall()).then(r=>{LS.put('look',3);LS.put('wall',{was:r.was||LS.get('wall')?.was||''})}).catch(e=>console.error(e))}
+async function start(){if(!full)return;try{shot=await mac.shotsOn()}catch{}drawSet();await refreshFolders();count();autoTidy();syncSoon();brain.useBrain(desk,await mac.homeDir());brain.setSrc(LS.get('mcpSrc')||'project');brain.setOnSrc(v=>{LS.put('mcpSrc',v);if(!busy&&!cur1&&!pendT.length)ensureBrain(true).catch(()=>{});else LS.put('brainRestart',1)});if(!LS.get('icon'))mac.iconSize(64).then(()=>LS.put('icon',64)).catch(e=>console.error(e));setTimeout(checkBrain,4000);if(LS.get('look')!=3)mac.wallpaper(wall()).then(r=>{LS.put('look',3);LS.put('wall',{was:r.was||LS.get('wall')?.was||''})}).catch(e=>console.error(e))}
 const told=new Set();function tick(){if(PANEL)return;const t=iso(new Date());if(vw=='today'&&hm2(new Date())!=dashMin)dash();getWx();if(t!=today){if(cur==today.slice(0,7))cur=t.slice(0,7);today=t;gM=t.slice(0,7);gY=t.slice(0,4);sday=t;draw();goals();desk?.fs&&desk.app.dock.setIcon(icon(256)).catch(()=>{})}
  for(const x of all())if(!x.done&&x.date&&x.time){const[h,m]=x.time.split(':'),at=day(x.date).getTime()+(h*60+ +m-(x.remind||0))*6e4,k=x.id+at;if(Date.now()>=at&&Date.now()-at<9e4&&!told.has(k)){told.add(k);pose('alert',9000);Zhao.say(line(x)+'。時間差不多了。',0,30000);tell('提醒：'+line(x));if(!set.sync)desk?.notification?.show({body:line(x).slice(0,300)}).catch(()=>{})}}}
 // 出門提醒：接下來 24 小時、有寫地點的行程，算好交通時間；出門前 15 分鐘先講一次，該出門時再講一次
