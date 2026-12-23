@@ -531,7 +531,7 @@ let rtRun=null;async function rtSetup(){if(!window.UB||PANEL||!full)return;if(LS
 // ---------- 每次更新後自己測一次地圖資料（Google 地點資料，1 次查詢）：結果寫到桌面的隱藏檔 .calendar-desk-maptest.json（Claude 修問題時看得到，不含金鑰） ----------
 // ================= 自我考試：每次更新後，在這台 Mac 上考一次真的大腦 =================
 // 結果寫在桌面的隱藏報告 .calendar-desk-selftest.json；大腦沒過關 → 自動改回上一版的大腦設定（安全模式）再考一次
-let selfT=null,lastSend='';const SAFE=()=>LS.get('safeBrain')==VERSION;
+let selfT=null,lastSend='',selfSeen=[];const SAFE=()=>LS.get('safeBrain')==VERSION;
 async function brainDump(){const r={};try{r.alive=await brain.alive()}catch{}
  try{r.err=(await desk.fs.readFile(WS+'/brain-err.log','utf8')).slice(-1500)}catch{}
  try{const s=String(await mac.run('/usr/bin/tail',['-n','600',wsAbs+'/brain-out.jsonl'],'',8000));r.tail=s.trim().split('\n').map(l=>{try{const m=JSON.parse(l);if(m.type=='stream_event')return null;return[m.type,m.subtype||'',m.model||'',m.type=='assistant'?(m.message?.content||[]).map(b=>b.type=='tool_use'?'tool:'+b.name+' '+JSON.stringify(b.input||{}).slice(0,220):b.type=='text'?'text:'+String(b.text).slice(0,120):b.type).join(' | '):'',m.type=='user'?(m.message?.content||[]).map(b=>b.type=='tool_result'?'result:'+(b.is_error?'ERR ':'')+JSON.stringify(b.content).slice(0,220):'').join(' '):'',m.type=='tool_progress'?String(m.tool_name||'')+' '+String(m.elapsed_time_seconds||''):'',m.type=='result'?String(m.result||'').slice(0,200):'',m.is_error?'ERR':'',m.error||''].filter(Boolean).join(' ')}catch{return'bad:'+l.slice(0,80)}}).filter(Boolean).slice(-30)}catch(e){r.tailErr=String(e.message||e).slice(0,100)}
@@ -547,6 +547,8 @@ async function selfTest(force){if(!window.UB||PANEL||!full)return;const k=VERSIO
  try{t=performance.now();const r=await jobTrain('彰化到新烏日 明天 6點到8點');R.tra={ok:r.rows.length>0,ms:Math.round(performance.now()-t),n:r.rows.length,head:r.text.split('\n').slice(0,3)}}catch(e){R.tra={ok:false,e:String(e.message||e).slice(0,160)}}
  if(!SAFE()){t=performance.now();const j=await route1('明天台中會下雨嗎');R.router={ok:j?.job=='weather',ms:Math.round(performance.now()-t),ans:j}}
  t=performance.now();try{await ensureBrain();const res=new Promise(ok=>{selfT=ok;setTimeout(()=>{if(selfT===ok){selfT=null;ok(null)}},90000)});lastSend='self';await brain.send('（系統自我測試，不是 Ben 在問：不要用任何工具，只回「OK」兩個字。）');const r=await res;R.brain={ok:!!r&&!r.err,ms:Math.round(performance.now()-t),...(r||{timeout:true})}}catch(e){R.brain={ok:false,e:String(e.message||e).slice(0,120)}}
+ if(selfSeen.length)R.brain.seen=selfSeen.slice(0,30);selfSeen=[];
+ try{await put();R.mcp=await brain.diagMcp()}catch(e){R.mcp={e:String(e.message||e).slice(0,160)}}
  if(!R.brain.ok||R.router&&!R.router.ok)R.dump=await brainDump();await put();
  if(R.brain.ok){LS.put('goodV',VERSION);return}
  if(!SAFE()){LS.put('safeBrain',VERSION);Zhao.say('更新後我考了自己一下，大腦沒反應。先改回上一版的大腦設定，再考一次。',{mood:'sorry',ms:9000});await ensureBrain(true).catch(()=>{});setTimeout(()=>selfTest(true),3000);return}
@@ -632,7 +634,7 @@ function buttons(p,t){const L=[...t.matchAll(BTN)].map(m=>({l:m[1].trim(),s:(m[2
  row.innerHTML=L.map(b=>`<button type="button" class="qb" data-send="${E(b.s)}">${E(b.l)}</button>`).join('');p.after(row)}
 // 阿照做事時鏡片顯示的圖示：查資料、整理檔案、行程…
 function workIcon(n,i){const d=String(i.description||i.query||i.prompt||'')+' '+String(i.command||'').slice(0,200);if(n=='WebSearch'||n=='WebFetch'||/查|搜尋|search/i.test(d))return'find';if(/行程|月曆|日曆|提醒|calendar|reminder/i.test(d))return'cal';if(n=='Write'||n=='Edit'||/整理|搬|資料夾|檔案|mv |mkdir|Trash|垃圾桶|下載/.test(d))return'box';if(n=='Task'||n=='Agent')return'find';return'gear'}
-function onBrain(m,pos){bPos={...bPos,at:pos};if(selfT&&lastSend=='self'&&m.type!='daemon'&&m.type!='ask'){LS.put('bPos',bPos);if(m.type=='result'){const f=selfT;selfT=null;f({err:!!(m.is_error||m.subtype!='success'),sub:m.subtype,text:String(m.result||'').slice(0,80),dur:m.duration_ms,read:(m.usage?.input_tokens||0)+(m.usage?.cache_read_input_tokens||0)+(m.usage?.cache_creation_input_tokens||0)})}return}if(m.type=='ask'){LS.put('bPos',bPos);if(PANEL){askCard(m);desk.fs.writeFile(wsAbs.replace('/brain','')+'/float.cmd',[Date.now(),'show','keep','','chat',''].join('\t'),'utf8').catch(()=>{})}else floatOn().then(o=>{if(!o)askCard(m)});return}if(m.type=='daemon'){if(m.id&&m.id!=bPos.id)bPos={id:m.id,at:pos};if(m.subtype=='exit'&&cur1){fin(cur1,'',true)}LS.put('bPos',bPos);return}
+function onBrain(m,pos){bPos={...bPos,at:pos};if(selfT&&selfSeen.length<60)selfSeen.push(`${lastSend}:${m.type}${m.subtype?'/'+m.subtype:''}`);if(selfT&&lastSend=='self'&&m.type!='daemon'&&m.type!='ask'){LS.put('bPos',bPos);if(m.type=='result'){const f=selfT;selfT=null;f({err:!!(m.is_error||m.subtype!='success'),sub:m.subtype,text:String(m.result||'').slice(0,80),dur:m.duration_ms,read:(m.usage?.input_tokens||0)+(m.usage?.cache_read_input_tokens||0)+(m.usage?.cache_creation_input_tokens||0)})}return}if(m.type=='ask'){LS.put('bPos',bPos);if(PANEL){askCard(m);desk.fs.writeFile(wsAbs.replace('/brain','')+'/float.cmd',[Date.now(),'show','keep','','chat',''].join('\t'),'utf8').catch(()=>{})}else floatOn().then(o=>{if(!o)askCard(m)});return}if(m.type=='daemon'){if(m.id&&m.id!=bPos.id)bPos={id:m.id,at:pos};if(m.subtype=='exit'&&cur1){fin(cur1,'',true)}LS.put('bPos',bPos);return}
  LS.put('bPos',bPos);if(m.type=='system')return;
  if(!cur1&&(m.type=='assistant'||m.type=='stream_event'||m.type=='result')){if(m.type=='result'&&!m.result)return;cur1=card();if(!pendT.length&&!LS.get('bBusy'))cur1.w.querySelector('b').textContent='接續剛剛的工作'}
  const c=cur1;if(!c)return;c.last=Date.now();
@@ -731,7 +733,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=48,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=49,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 // 阿照視窗裡按「更新版本」：請桌面那邊去查、去裝（只有桌面那邊能換檔案、重新整理），等它回答

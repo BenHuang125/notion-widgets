@@ -130,3 +130,13 @@ export async function gmail(prompt,{tools=GM_READ,model='haiku',idle=60000,turns
  const servers=(init?.mcp_servers||[]).map(x=>({name:x.name,status:x.status})),gtools=(init?.tools||[]).filter(t=>/gmail/i.test(t));
  if(!last)throw E(/log ?in|auth/i.test(r.out+r.err)?'login':'failed',(r.err||r.out).trim().slice(0,200));
  return{ok:!last.is_error,raw,servers,gtools,text:String(last.result||'').trim()}}
+// 檢查用：這台 Mac 的 Claude 版本、登入方式、看得到哪些連好的服務（只讀，不改任何設定）
+export async function diagMcp(){await find();const o={bin};const T=(s,n=1500)=>String(s||'').trim().slice(-n);
+ try{const v=await claude(['--version'],{idle:20000});o.version=T(v.out,80)}catch(e){o.version='ERR '+e.code}
+ try{const a=await claude(['auth','status'],{idle:20000});o.auth=T(a.out+a.err,600)}catch(e){o.auth='ERR '+e.code}
+ try{const l=await claude(['mcp','list'],{idle:90000,max:120000});o.mcpList=T(l.out+l.err,2000)}catch(e){o.mcpList='ERR '+e.code}
+ const probe=async(extra)=>{let init=null;const args=['-p','--output-format','stream-json','--verbose','--model','haiku','--max-turns','1','--tools','','--permission-mode','dontAsk','--no-session-persistence','--no-chrome'];
+  try{const r=await proc('/usr/bin/env',[...ENV,...extra,bin,...args],{input:'只回 OK',idle:90000,max:120000,onLine:m=>{if(m.type=='system'&&m.subtype=='init')init=m}});
+   return{servers:(init?.mcp_servers||[]).map(x=>x.name+':'+x.status),gtools:(init?.tools||[]).filter(t=>/gmail/i.test(t)).length,apiKeySource:init?.apiKeySource,err:init?'':T(r.err+r.out,300)}}catch(e){return{err:'ERR '+e.code}}};
+ o.probe=await probe([]);o.probeNoSearch=await probe(['ENABLE_TOOL_SEARCH=false']);
+ return o}

@@ -1,6 +1,6 @@
 {
- "v": 48,
- "notes": "信箱改成直接連你的 Gmail（不再經過「郵件」App、不下載信）；阿照聊天也能直接讀 Gmail、幫你封存；不會寄信或刪信",
+ "v": 49,
+ "notes": "檢查用：記下 Mac 上 Claude 的版本、登入方式、看得到哪些連好的服務，找出 Gmail 連不上的原因（不改功能）",
  "files": [
   "index.jsx",
   "lib/agent.js",
