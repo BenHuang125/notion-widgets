@@ -12,9 +12,9 @@ function row(t){const m=t.match(/^((?:\d{1,2}:\d{2})(?:\s*(?:→|-|–|~|到)\s*
  return`<div class="rr"><span>${esc(t)}</span></div>`}
 // 一句話裡塞成一串的：「…有 6 班：13:16、13:46、14:01、…，最快 47 分鐘。」
 const SERIES=/([^。！？\n]{0,40}?)[：:]\s*((?:[^、，,。！？\n]{1,18}、){2,}[^、，,。！？\n]{1,18})([，,。！？]?)/;
-function para(t){const m=t.match(SERIES);if(!m)return`<p>${esc(t)}</p>`;
+function para(t){const m=t.match(SERIES);if(!m)return`<div class="rp">${esc(t)}</div>`;
  const before=t.slice(0,m.index),after=t.slice(m.index+m[0].length).replace(/^[，,]\s*/,'');
- return`${before.trim()?`<p>${esc(before)}</p>`:''}${m[1].trim()?`<p class="rh">${esc(m[1].trim())}</p>`:''}<div class="rl">${m[2].split('、').map(x=>row(x.trim())).join('')}</div>${after.trim()?para(after):''}`}
+ return`${before.trim()?`<div class="rp">${esc(before)}</div>`:''}${m[1].trim()?`<div class="rp rh">${esc(m[1].trim())}</div>`:''}<div class="rl">${m[2].split('、').map(x=>row(x.trim())).join('')}</div>${after.trim()?para(after):''}`}
 export function rich(text){const L=String(text||'').replace(/\r/g,'').split('\n');let out='',i=0;
  while(i<L.length){const l=L[i];if(!l.trim()){i++;continue}
   if(LI.test(l)){const it=[];while(i<L.length&&LI.test(L[i]))it.push(L[i++].match(LI)[1]);out+=`<div class="rl">${it.map(row).join('')}</div>`;continue}
