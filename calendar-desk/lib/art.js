@@ -2,12 +2,12 @@
 // 顏色是阿照的金、粉、紫；裡面的東西一眼看出裝什麼；字壓在玻璃下半部最糊、最深的那層，再花都看得清楚。
 // Glass 會動的版本給書桌畫；png() 畫成靜態圖給 Mac 真正的資料夾圖示用。
 (()=>{
-const SYM={job:'履歷',shot:'截圖',app:'App 方塊',play:'影片底片',down:'下載箭頭',old:'信封舊紙',temp:'沙漏',doc:'文件',pic:'照片',note:'音符',zip:'壓縮盒',star:'星星',sheet:'表格',slide:'簡報',code:'程式',cube:'立體方塊'};
+const SYM={job:'履歷',shot:'截圖',app:'App 方塊',play:'影片底片',down:'下載箭頭',old:'信封舊紙',temp:'沙漏',doc:'文件',pic:'照片',note:'音符',zip:'壓縮盒',star:'星星',sheet:'表格',slide:'簡報',code:'程式',cube:'立體方塊',cap:'學士帽',bag:'公事包',pad:'遊戲手把'};
 const TINT={gold:'金粉',pink:'粉紫',blue:'藍紫',coral:'珊瑚',lilac:'薰衣草',sand:'奶茶',mist:'霧灰',mint:'薄荷'};
 const PAL={gold:['#FFD08A','#E58AC0','#4B2380'],pink:['#FFB3D6','#B27BE0','#33266E'],blue:['#B8C8FF','#8E7BE8','#2E1D66'],coral:['#FFB09A','#E07AB8','#45195E'],lilac:['#D9B8FF','#9E8BEF','#2B2363'],sand:['#E6C9A8','#B58AB8','#46284F'],mist:['#C9D2EE','#9A93D6','#34305F'],mint:['#B9F0DC','#8FA8E8','#2E2A66']};
 const OLD={0:'lilac',330:'blue',300:'mint',45:'pink',80:'coral'};   // 第 22 版以前存的色號
-const HOME={job:'gold',shot:'pink',app:'blue',play:'coral',down:'lilac',old:'sand',temp:'mist',doc:'lilac',pic:'pink',note:'coral',zip:'mist',star:'gold',sheet:'mint',slide:'coral',code:'blue',cube:'blue'};
-const EN={job:'JOB HUNT',shot:'SCREENSHOTS',app:'APPS',play:'VIDEOS',down:'DOWNLOADS',old:'ARCHIVE',temp:'TEMP',doc:'DOCUMENTS',pic:'PHOTOS',note:'MUSIC',zip:'ARCHIVES',star:'FOLDER',sheet:'SHEETS',slide:'SLIDES',code:'CODE',cube:'3D'};
+const HOME={job:'gold',shot:'pink',app:'blue',play:'coral',down:'lilac',old:'sand',temp:'mist',doc:'lilac',pic:'pink',note:'coral',zip:'mist',star:'gold',sheet:'mint',slide:'coral',code:'blue',cube:'blue',cap:'gold',bag:'coral',pad:'pink'};
+const EN={job:'JOB HUNT',shot:'SCREENSHOTS',app:'APPS',play:'VIDEOS',down:'DOWNLOADS',old:'ARCHIVE',temp:'TEMP',doc:'DOCUMENTS',pic:'PHOTOS',note:'MUSIC',zip:'ARCHIVES',star:'FOLDER',sheet:'SHEETS',slide:'SLIDES',code:'CODE',cube:'3D',cap:'SCHOOL',bag:'WORK',pad:'GAMES'};
 const kind=o=>Object.hasOwn(SYM,o.s)?o.s:'star';
 const tint=o=>{const h=OLD[o.h]??o.h;return Object.hasOwn(PAL,h)?h:HOME[kind(o)]};
 const lg=(id,a,b,v)=>`<linearGradient id="${id}" x1="0" y1="0" x2="${v?0:1}" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
@@ -47,13 +47,17 @@ code:u=>`<defs>${lg('w'+u,'#3a2a6a','#24184a',1)}${lg('t'+u,'#ffe0a0','#ff9fcf')
 cube:u=>`<defs>${lg('a'+u,'#ffe0a0','#ff9fcf')}${lg('b'+u,'#b9a4ff','#7b5fe0',1)}${lg('c'+u,'#9fb8ff','#6f6be0',1)}</defs><path d="M80 8l52 28-52 28-52-28z" fill="url(#a${u})"/><path d="M28 36l52 28v56l-52-28z" fill="url(#b${u})"/><path d="M132 36l-52 28v56l52-28z" fill="url(#c${u})"/>`};
 let N=0;
 // 會動的版本（書桌上）：o={s,h,img}，has=裡面有沒有東西，sub=英文小字後面要接的（例如「12 個」）
-function folder(o,has=true,name='',sub='',warn=false){const u='g'+(++N),k=kind(o),[a,b,c]=PAL[tint(o)];
- const inner=o.img?`<image href="${String(o.img).replace(/"/g,'')}" x="10" y="0" width="140" height="120" preserveAspectRatio="xMidYMid slice"/>`:IN[k](u);
+// 浮雕暗底（第 44 版起）：用 logo 同一套光影先畫好的圖，一個符號一張
+const RF=()=>document.documentElement.classList.contains('rf'),RFK=k=>k=='doc'?'doc2':k;
+function folder(o,has=true,name='',sub='',warn=false){const k=kind(o);
+ if(RF()&&!o.img)return`<span class="gf rf2 ${has?'has':'empty'}"><img class="rfi" src="img/rf-${RFK(k)}.webp" alt="" draggable="false">${warn?'<i class="gw" title="同步出問題"></i>':''}<span class="gl"><b>${String(name).replace(/[<&]/g,'')}</b><em>${EN[k]}${sub?' · '+sub:''}</em></span></span>`;
+ const u='g'+(++N),[a,b,c]=PAL[tint(o)];
+ const inner=o.img?`<image href="${String(o.img).replace(/"/g,'')}" x="10" y="0" width="140" height="120" preserveAspectRatio="xMidYMid slice"/>`:(IN[k]||IN.star)(u);
  return`<span class="gf ${has?'has':'empty'}"><svg class="gb" viewBox="0 0 220 180" aria-hidden="true"><defs><linearGradient id="b${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".45" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient><linearGradient id="e${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path d="M26 12h52q10 0 16 8l7 9h93q18 0 18 18v105q0 18-18 18H26q-18 0-18-18V30q0-18 18-18z" fill="url(#b${u})" stroke="url(#e${u})" stroke-width="2"/><path d="M24 16h50" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/></svg>`+
   `<span class="gi"><svg viewBox="0 0 160 130" aria-hidden="true" style="animation-delay:-${(N%7)*.7}s">${inner}</svg></span>`+
   `<span class="gg"><i class="gd"></i><i class="gs"></i>${warn?'<i class="gw" title="同步出問題"></i>':''}<span class="gl"><b>${String(name).replace(/[<&]/g,'')}</b><em>${EN[k]}${sub?' · '+sub:''}</em></span></span></span>`}
 // 靜態版本：一整張 SVG（沒有背景模糊，玻璃用半透明白＋亮邊），給 Mac 真正的資料夾圖示
-function svg(o,has=true){const u='s'+(++N),k=kind(o),[a,b,c]=PAL[tint(o)],inner=o.img?`<image href="${o.img}" x="40" y="10" width="140" height="120" preserveAspectRatio="xMidYMid slice"/>`:`<g transform="translate(30 6)">${IN[k](u)}</g>`;
+function svg(o,has=true){const u='s'+(++N),k=kind(o),[a,b,c]=PAL[tint(o)],inner=o.img?`<image href="${o.img}" x="40" y="10" width="140" height="120" preserveAspectRatio="xMidYMid slice"/>`:`<g transform="translate(30 6)">${(IN[k]||IN.star)(u)}</g>`;
  return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -20 220 220" width="220" height="220"><defs><linearGradient id="b${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".45" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient><linearGradient id="q${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#2a1450" stop-opacity=".45"/></linearGradient></defs>
  <path d="M26 12h52q10 0 16 8l7 9h93q18 0 18 18v105q0 18-18 18H26q-18 0-18-18V30q0-18 18-18z" fill="url(#b${u})"/>${has||o.img?inner:''}<rect x="-2" y="66" width="224" height="114" rx="24" fill="url(#q${u})" stroke="#fff" stroke-width="3"/></svg>`}
 const load=s=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=no;i.src=s});

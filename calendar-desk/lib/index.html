@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-Hant"><head><meta charset="utf-8"><script>try{if((localStorage.getItem("theme")||"rf")=="rf")document.documentElement.classList.add("rf")}catch(e){}</script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>日曆紙書桌</title>
 <meta name="claude:search" content="個人用的 Mac 桌面工具，可裝成 App。灰色玻璃的行事曆（月曆、本週、今天、提醒、地圖），自己打字的當月與當年目標、滑過去會抽出白紙的立體資料夾，以及放大鏡助手阿照；另有桌面整理、截圖自動收好、一鍵清空下載與垃圾桶。Mac desk organizer, planner, calendar, goals, file cleaner, assistant.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions":["full-access","overlay","notifications","menu-bar","shortcuts"]}</script>
@@ -480,6 +480,64 @@ html:is(.panel,.ub) #pn .gh{background:#ffffff33!important;color:#fff;box-shadow
 .chtop{display:flex;justify-content:flex-end;gap:6px;padding:2px 4px 6px}.chtop button{all:unset;cursor:pointer;font-size:12px;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.35);color:#4a3480}.chtop button:hover{background:rgba(255,255,255,.6)}
 .memb{position:absolute;inset:44px 10px auto 10px;max-height:70%;overflow:auto;z-index:5;padding:14px 16px;border-radius:16px;background:#2a1a52;color:#f4eeff;box-shadow:0 18px 40px -12px rgba(10,4,30,.6);font-size:13.5px}
 .memb ul{list-style:none;margin:8px 0;padding:0}.memb li{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid rgba(201,182,240,.18)}.memb li span{flex:1}.memb li button,.memb .x{all:unset;cursor:pointer;color:#c9b6f0;padding:0 6px}.memb .x{display:block;margin-top:6px;text-align:right}
+
+/* ===== 第 44 版：浮雕暗底（跟拼圖 logo 同一種：炭灰霧面、凸起的線條、金色只給「現在」和要按的東西） ===== */
+html.rf{--rbg:#323235;--rbg2:#2b2b2e;--rink:#e8e4de;--rsub:rgba(232,228,222,.62);--rgold:#e3b475;--rg:linear-gradient(135deg,#f6dcb0,#d9a869);--rrim:inset 1.5px 1.5px 0 rgba(255,236,205,.10),inset -1.5px -1.5px 0 rgba(0,0,0,.45);--rlift:6px 10px 22px -10px rgba(0,0,0,.75)}
+html.rf #cal{--t:var(--rink);--m:var(--rsub);--x:rgba(232,228,222,.48);--a:var(--rgold);--hair:rgba(255,255,255,.07);--cell:linear-gradient(145deg,#37373a,#2e2e31);color:var(--rink);
+ background:radial-gradient(120% 90% at 20% 0%,#3a3a3d,#2e2e31 55%,#28282b)!important;box-shadow:inset 2px 2px 0 rgba(255,236,205,.07),inset -2px -2px 0 rgba(0,0,0,.5),0 30px 70px rgba(0,0,0,.55)!important}
+html.rf #cal::after{background:linear-gradient(135deg,rgba(246,220,176,.55),rgba(217,168,105,.18) 35%,rgba(255,255,255,.04) 60%,rgba(217,168,105,.35))!important}
+html.rf #cal::before{background:radial-gradient(45% 30% at 100% 100%,rgba(217,168,105,.07),transparent 70%)}
+html.rf #cal .cn{border-color:rgba(230,185,120,.8)}
+html.rf .rail button{color:var(--x)}html.rf .rail button:hover{background:rgba(255,255,255,.04);color:var(--rink)}
+html.rf .rail button.on{color:#f3d4a3;background:linear-gradient(145deg,#38383b,#2c2c2f);box-shadow:var(--rrim),var(--rlift)}
+html.rf .rail button.on::before{background:var(--rg);box-shadow:0 0 10px rgba(230,180,110,.6)}
+html.rf .rail button b{background:var(--rg);color:#2b2118}
+html.rf .dc{background:var(--cell);box-shadow:var(--rrim),var(--rlift);color:var(--rink)}
+html.rf .micro{color:rgba(232,228,222,.45)}
+html.rf #dnow .t{color:#39393c;text-shadow:-1px -1px 0 rgba(255,236,205,.16),2px 3px 4px rgba(0,0,0,.75);font-weight:250}
+html.rf #dwx .deg{color:#3a3a3d;text-shadow:-1px -1px 0 rgba(255,236,205,.16),2px 3px 4px rgba(0,0,0,.75)}
+html.rf .ybar i{background:rgba(0,0,0,.35);box-shadow:inset 1px 1px 2px rgba(0,0,0,.6)}html.rf .ybar u{background:var(--rg);box-shadow:0 0 10px rgba(230,180,110,.55)}
+html.rf #cal .chip,html.rf #cal .btn,html.rf #cal .gh{background:linear-gradient(145deg,#3a3a3d,#2e2e31)!important;box-shadow:var(--rrim),0 4px 10px -5px rgba(0,0,0,.7)!important;color:var(--rink)}html.rf #cal .chip svg{stroke:var(--rink)}
+html.rf #cal .go{background:transparent!important;color:#f3d4a3!important;box-shadow:inset 0 0 0 1.2px rgba(230,185,120,.85),0 6px 18px -8px rgba(226,170,90,.8)!important}
+html.rf #cal .in{background:rgba(0,0,0,.22)!important;box-shadow:inset 1.5px 1.5px 3px rgba(0,0,0,.55),inset -1px -1px 0 rgba(255,236,205,.05)!important}
+html.rf #cal .seg2{background:rgba(0,0,0,.28);box-shadow:inset 1.5px 1.5px 3px rgba(0,0,0,.55)}html.rf #cal .seg2::before{background:linear-gradient(145deg,#3d3d40,#323235);box-shadow:var(--rrim)}html.rf #cal .seg2 [aria-pressed=true]{color:#f3d4a3}
+html.rf #dtodo label{background:rgba(0,0,0,.16);box-shadow:inset 1px 1px 2px rgba(0,0,0,.45),inset -1px -1px 0 rgba(255,236,205,.04)}
+html.rf #dtodo input{box-shadow:inset 0 0 0 1.6px rgba(232,228,222,.45),1px 1.5px 2px rgba(0,0,0,.6)}html.rf #dtodo input:checked{background:var(--rg);box-shadow:0 0 8px rgba(230,180,110,.6)}
+html.rf #dtodo em{background:rgba(217,168,105,.14);color:#f0cf9e}html.rf #dtodo em.ov{background:rgba(217,120,90,.22);color:#f6c0a0}
+html.rf #dgoal .gs li::before{background:var(--rg);box-shadow:0 0 6px rgba(230,180,110,.6)}html.rf #dgoal .tl{color:#f0cf9e}
+html.rf #dask{background:rgba(0,0,0,.2);box-shadow:inset 2px 2px 4px rgba(0,0,0,.6),inset -1px -1px 0 rgba(255,236,205,.06)}
+html.rf #dask .wave i{background:var(--rg)}html.rf #dask kbd{background:linear-gradient(145deg,#3a3a3d,#2e2e31);color:var(--rsub);box-shadow:var(--rrim)}
+html.rf #dwx .rain{background:rgba(0,0,0,.18);box-shadow:inset 1px 1px 2px rgba(0,0,0,.5)}
+html.rf #cal .dn.t b{background:transparent;color:#f3d4a3;box-shadow:inset 0 0 0 1.3px rgba(230,185,120,.85),0 0 12px -2px rgba(226,170,90,.6)}
+html.rf #cal #wv .hd2.t b,html.rf #cal #log .h{color:#f3d4a3}
+html.rf #cal .ev,html.rf #cal .blk{background:linear-gradient(145deg,#3c3c3f,#313134)!important;color:var(--rink)!important;box-shadow:var(--rrim),inset 3px 0 0 var(--e,#d9a869)}
+html.rf #cal .ev.c1{--e:#d98a6a}html.rf #cal .ev.c2{--e:#9fb0c8}html.rf #cal .ev{--e:#d9a869}
+html.rf #yv .ym.cur{box-shadow:inset 0 0 0 1.3px rgba(230,185,120,.7)}
+html.rf #ink{opacity:.35;filter:sepia(1) saturate(.6) hue-rotate(-15deg)}
+/* 資料夾：浮雕圖，滑過去亮起暖光 */
+.gf.rf2 .rfi{position:absolute;left:0;top:0;width:220px;height:175px;transition:transform .5s cubic-bezier(.2,.8,.2,1),filter .4s}
+.gf.rf2.empty .rfi{opacity:.62}
+.gf.rf2 .gl{position:absolute;left:0;right:0;top:186px;text-align:center}.gf.rf2 .gl b{display:block;font-size:24px;color:var(--rink,#e8e4de);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gf.rf2 .gl em{display:block;font-style:normal;font-size:15px;letter-spacing:.18em;color:rgba(232,228,222,.5)}
+.f:hover .gf.rf2 .rfi,.gfb:hover .gf.rf2 .rfi{transform:translateY(-4px);filter:drop-shadow(0 0 18px rgba(240,195,130,.35)) brightness(1.12)}
+html.rf #dz .f .nm,html.rf #icons .f .nm{color:var(--rink)}html.rf #dz .f em,html.rf #icons .f em{color:rgba(232,228,222,.5)}
+/* 阿照的對話框、聊天視窗 */
+html.rf #say{color:var(--rink);background:linear-gradient(150deg,rgba(58,58,62,.97),rgba(40,40,43,.98));box-shadow:inset 1.5px 1.5px 0 rgba(255,236,205,.10),inset -1.5px -1.5px 0 rgba(0,0,0,.5),0 18px 40px -16px rgba(0,0,0,.8),inset 0 0 0 1px rgba(230,185,120,.22)}
+html.rf:is(.panel,.ub) #pn{color:var(--rink);--t:var(--rink);--m:var(--rsub);--x:rgba(232,228,222,.5);--a:#f3d4a3;background:radial-gradient(120% 90% at 20% 0%,#3a3a3d,#2e2e31 60%,#28282b)!important;box-shadow:inset 1.5px 1.5px 0 rgba(255,236,205,.09),inset -1.5px -1.5px 0 rgba(0,0,0,.5),inset 0 0 0 1px rgba(230,185,120,.22)!important}
+html.rf .chtop button{background:linear-gradient(145deg,#3a3a3d,#2e2e31);color:var(--rsub);box-shadow:var(--rrim)}html.rf .chtop button:hover{color:#f3d4a3}
+html.rf .memb{background:#2c2c2f;color:var(--rink);box-shadow:var(--rrim),0 18px 40px -12px rgba(0,0,0,.8)}
+html.rf #cal .dn.t b,html.rf #yv .yg .td,html.rf #dsch .wk button.on,html.rf .dnote button,html.rf #map .u,html.rf #map .row .gb button.k,html.rf #map .acts .on,html.rf #map .gpin.on span,html.rf #map .mzq button.k,html.rf #map .mzh form button,html.rf .mcf .ops button.k,html.rf #map .fbar button.k,html.rf #map .row .rk{background:linear-gradient(145deg,#3d3b38,#302f2e)!important;color:#f3d4a3!important;box-shadow:inset 0 0 0 1.2px rgba(230,185,120,.85),0 0 14px -4px rgba(226,170,90,.65)!important}
+html.rf #dsch .wk button.on b,html.rf #dsch .wk button.td b{color:#f3d4a3}html.rf #dsch .wk button.dt::after{background:#e3b475}
+html.rf #dsch .sad button{background:rgba(217,168,105,.12);box-shadow:inset 0 0 0 1px rgba(230,185,120,.4);color:var(--rink)}
+html.rf #say::before{background:linear-gradient(135deg,rgba(246,220,176,.75),rgba(217,168,105,.25) 50%,rgba(255,255,255,.05))}
+html.rf #say .tl{background:#38383b;box-shadow:inset 1px 1px 0 rgba(255,236,205,.12),0 0 0 1px rgba(230,185,120,.45),2px 3px 5px rgba(0,0,0,.5)}
+html.rf #say .zh{color:var(--rsub)}html.rf #say .zh i{background:#e3b475;box-shadow:0 0 8px #e3b475}
+html.rf .doc,html.rf #dz .doc{background:linear-gradient(150deg,#3c3c3f,#2d2d30);box-shadow:inset 1.5px 1.5px 0 rgba(255,236,205,.14),inset -1.5px -1.5px 0 rgba(0,0,0,.5),4px 7px 12px -6px rgba(0,0,0,.8)}
+html.rf .doc i,html.rf #dz .doc i{background:linear-gradient(225deg,#2b2b2e 50%,#4a4844 50%)}
+html.rf .doc b,html.rf #dz .doc b{background:none;color:#f3d4a3;box-shadow:inset 0 0 0 1px rgba(230,185,120,.7)}
+html.rf #dz .f .nm,html.rf #icons .f .nm,html.rf .f .nm{background:none!important;color:var(--rink)!important}
+html.rf #dgoal a,html.rf #dgoal button.add,html.rf .mr{color:#f0cf9e}
+html.rf #dsch .nowl{background:linear-gradient(90deg,#f6dcb0,#d9a869);box-shadow:0 0 10px rgba(240,195,130,.7),0 0 22px rgba(217,168,105,.35)}html.rf #dsch .nowl::before{background:#f6dcb0;box-shadow:0 0 10px rgba(240,195,130,.9)}
+html.rf #dgoal .gadd{color:#f0cf9e}html.rf #dz .f.over{background:rgba(217,168,105,.14);box-shadow:inset 0 0 0 1.5px rgba(230,185,120,.7)}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><linearGradient id="ln" gradientUnits="userSpaceOnUse" x1="3" y1="3" x2="21" y2="21"><stop offset="0" stop-color="#4f7cf0"/><stop offset=".4" stop-color="#9459e0"/><stop offset=".72" stop-color="#e65a9c"/><stop offset="1" stop-color="#ff8347"/></linearGradient></svg><header><h1>日曆紙書桌</h1><span id="sync"></span><button class="btn" id="b-art">設計資料夾</button><button class="btn" id="b-set">設定</button></header>
 <div id="note" role="status" hidden></div>
@@ -515,6 +573,7 @@ html:is(.panel,.ub) #pn .gh{background:#ffffff33!important;color:#fff;box-shadow
 <div class="st"><h3>5. 貼在桌面上<span id="p6" class="ok"></span></h3><p>月曆、目標和阿照直接貼在桌布上，沒有視窗。會一起關掉「點桌布把視窗推開」，不然一點桌布它們就會跑掉。</p><button class="btn" id="g6">貼到桌面</button></div>
 <div class="st"><h3>6. 開機自動出現<span id="p7" class="ok"></span></h3><p>Mac 開機登入後自己打開。</p><button class="btn" id="g7">打開</button></div>
 <div class="st"><h3>7. 點點桌布<span id="p5" class="ok"></span></h3><p>把這片點點設成 Mac 桌布，可以換回原本的。</p><button class="btn" id="g5">設成桌布</button></div>
+<div class="st"><h3>整體外觀</h3><p>浮雕暗底（跟 logo 同一套）或原本的紫色玻璃。</p><button class="btn" id="g9">換外觀</button></div>
 <div class="st"><h3>資料夾的樣子</h3><p>符號、顏色都可以換，也可以用自己的圖。</p><button class="btn" id="g8">設計資料夾</button></div>
 <div class="st"><h3>自動整理桌面</h3><p>App 開著時，每 10 分鐘把放了超過 10 分鐘的檔案分類好。程式和資料夾不動。</p><label class="r sw"><input type="checkbox" id="auto" aria-label="自動整理桌面"></label></div>
 <div class="st"><h3>清空下載時保留</h3><p>最近下載的可以先留著。</p><select id="keep" aria-label="清空下載時保留"><option value="0">不保留，全清</option><option value="1">最近 1 天的</option><option value="7">最近 7 天的</option><option value="30">最近 30 天的</option></select></div>

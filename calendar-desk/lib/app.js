@@ -25,7 +25,7 @@ let pend={},pn=0;const saveSet=p=>{Object.assign(set,p);if(db){Object.assign(pen
 const hexid=n=>'f'+[...new TextEncoder().encode(n)].map(b=>b.toString(16).padStart(2,'0')).join('');
 // ---------- 資料夾外觀 ----------
 const DEF={螢幕截圖:'shot',求職:'job',試算表:'sheet',應用程式:'app',舊資料夾:'old',圖片:'pic',文件:'doc',簡報:'slide',影片:'play',音樂:'note',壓縮檔:'zip',安裝檔:'down','設計與 3D':'cube',程式:'code',下載:'down',downloadtemp:'temp',暫存:'temp'};
-const guess=n=>DEF[n]||[[/求職|履歷|面試|job|resume/i,'job'],[/截圖|screenshot/i,'shot'],[/影片|video|movie|錄影/i,'play'],[/照片|圖片|photo|pic/i,'pic'],[/音樂|music|歌/i,'note'],[/下載|download/i,'down'],[/暫存|temp|tmp/i,'temp'],[/舊|archive|備份|old/i,'old'],[/程式|code|dev/i,'code'],[/app|應用/i,'app'],[/文件|報告|doc|論文|作業/i,'doc'],[/表|sheet|excel/i,'sheet'],[/簡報|slide|ppt/i,'slide'],[/壓縮|zip/i,'zip'],[/3d|設計/i,'cube']].find(([r])=>r.test(n))?.[1]||'star';
+const guess=n=>DEF[n]||[[/面試|interview|工作|work|公司/i,'bag'],[/大學|學校|school|univ|課|研究所|碩士|博士/i,'cap'],[/遊戲|game/i,'pad'],[/求職|履歷|job|resume/i,'job'],[/截圖|screenshot/i,'shot'],[/影片|video|movie|錄影/i,'play'],[/照片|圖片|photo|pic/i,'pic'],[/音樂|music|歌/i,'note'],[/下載|download/i,'down'],[/暫存|temp|tmp/i,'temp'],[/舊|archive|備份|old/i,'old'],[/程式|code|dev/i,'code'],[/app|應用/i,'app'],[/文件|報告|doc|論文|作業/i,'doc'],[/表|sheet|excel/i,'sheet'],[/簡報|slide|ppt/i,'slide'],[/壓縮|zip/i,'zip'],[/3d|設計/i,'cube']].find(([r])=>r.test(n))?.[1]||'star';
 const look=n=>({s:guess(n),h:'',img:'',...Object.fromEntries(Object.entries(fo[n]||{}).filter(([k])=>['s','h','img'].includes(k)))});let amount={};const has=n=>!real||amount[n]!==0;
 const BASE=['螢幕截圖','求職','試算表','應用程式','舊資料夾'];let pick='求職',real=null;
 const names=()=>(real?.length?real:set.shown.length?set.shown:BASE).slice(0,10);
@@ -676,7 +676,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=43,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=44,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 // 阿照視窗裡按「更新版本」：請桌面那邊去查、去裝（只有桌面那邊能換檔案、重新整理），等它回答
@@ -752,6 +752,7 @@ let yt;const yieldTo=()=>{if(window.UB)return;clearTimeout(yt);yt=setTimeout(()=
 let thru=null;const SOLID='#cal,#pn,#pet,#say,#map,dialog,#note,.slip,#act,#dz .f';let ubSolid=null,ubDown=false;addEventListener('pointerdown',()=>{ubDown=true},true);addEventListener('pointerup',()=>{ubDown=false},true);
 function hover(e){if(window.UB){const solid=true||ubDown||!!e.target.closest?.(SOLID)||!!document.querySelector('dialog[open]')||!!page;if(solid!==ubSolid){ubSolid=solid;parent.postMessage({ub:'hover',solid},'*')}return}if(!onDesk||!over)return;const solid=!!e.target.closest?.(SOLID)||!!document.querySelector('dialog[open]')||!!page;if(solid===!thru)return;thru=!solid;desk.window.setIgnoreMouseEvents(thru,{forward:true}).catch(e=>diag('thru',{e:String(e.message).slice(0,80)}));if(thru)yieldTo()}
 addEventListener('mousemove',hover,true);addEventListener('pointerup',yieldTo);document.addEventListener('pointerleave',yieldTo);
+$('g9').onclick=()=>{const rf=!document.documentElement.classList.contains('rf');try{localStorage.setItem('theme',rf?'rf':'purple')}catch{}location.reload()};$('g9').textContent=document.documentElement.classList.contains('rf')?'換回紫色玻璃':'換成浮雕暗底';
 $('g8').onclick=()=>{$('set').close();$('b-art').click()};
 $('g6').onclick=async()=>{if(!await allow())return;const v=!onDesk;if(v&&!over){await desk.permissions.request(['overlay']).catch(()=>{});await states();if(!over)return tell('沒有允許，所以沒有貼上去。')}LS.put('desk',v?1:0);await mac.stay(v).catch(()=>{});$('set').close();stick()};
 $('g7').onclick=async()=>{if(!await allow())return;const m=await setLogin(!LS.get('login'));if(m)tell(m)};
