@@ -78,10 +78,10 @@ function cal(){const[y,m]=cur.split('-').map(Number),f=new Date(y,m-1,1),s=add(i
 $('wk').onclick=e=>{const v=e.target.closest('[data-e]'),d=e.target.closest('[data-d]'),m=e.target.closest('[data-more]');if(v)edit(v.dataset.e);else if(m){talk();say(`${md(m.dataset.more)}：\n`+on(m.dataset.more).map(line).join('\n'))}else if(d)edit('',d.dataset.d)};
 const mv=n=>{document.activeElement?.blur?.();const[y,m]=cur.split('-').map(Number);cur=iso(new Date(y,m-1+n,1)).slice(0,7);cal();goals();if(vw=='year')drawYear()};$('mp').onclick=()=>vw=='week'?wmv(-7):vw=='year'?mv(-12):mv(-1);$('mn').onclick=()=>vw=='week'?wmv(7):vw=='year'?mv(12):mv(1);$('m0').onclick=()=>{cur=today.slice(0,7);wk0=null;cal();goals();redraw()};
 // ---------- 畫面：月曆、本週、今天、提醒、地圖（左邊側欄切換） ----------
-let vw='today',calv=LS.get('calv')||'month',wk0=null;const W2=s=>'日一二三四五六'[day(s).getDay()],CALS=['day','week','month','year'],RAIL=[['today','今天','M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'],['cal','行事曆','M5 5h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2zM3 10h18M8 3v4M16 3v4'],['todo','待辦','M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2'],['map','地圖','M12 21s-7-6.2-7-11.5A7 7 0 0119 9.5C19 14.8 12 21 12 21zM12 7a2.5 2.5 0 100 5 2.5 2.5 0 000-5z'],['tidy','整理','M3 7l3-3h12l3 3v12a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 7h18M9 12h6']];
+let mailImp=0,EF={acc:-1,q:'',sel:-1};let vw='today',calv=LS.get('calv')||'month',wk0=null;const W2=s=>'日一二三四五六'[day(s).getDay()],CALS=['day','week','month','year'],RAIL=[['today','今天','M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'],['cal','行事曆','M5 5h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2zM3 10h18M8 3v4M16 3v4'],['todo','待辦','M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2'],['mail','信箱','M4 6h16a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V7a1 1 0 011-1zM3 7l9 6 9-6'],['map','地圖','M12 21s-7-6.2-7-11.5A7 7 0 0119 9.5C19 14.8 12 21 12 21zM12 7a2.5 2.5 0 100 5 2.5 2.5 0 000-5z'],['tidy','整理','M3 7l3-3h12l3 3v12a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 7h18M9 12h6']];
 const svg=p=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`,todos=()=>all().filter(x=>x.kind=='todo');
 // 左邊五個選單：今天／行事曆（日週月年）／待辦／地圖／整理；數字跟著同一份資料走
-function side(){const g=vw=='today'?'today':CALS.includes(vw)?'cal':vw,open_=todos().filter(x=>!x.done&&(!x.date||x.date<=today)).length,n={todo:open_,tidy:nums[1]?'!':''};
+function side(){const g=vw=='today'?'today':CALS.includes(vw)?'cal':vw,open_=todos().filter(x=>!x.done&&(!x.date||x.date<=today)).length,n={todo:open_,tidy:nums[1]?'!':'',mail:mailImp||''};
  $('nav').innerHTML=RAIL.map(([v,t,p])=>`<button type="button" class="${v==g?'on':''}" data-v="${v}" aria-current="${v==g}">${svg(p)}${t}${n[v]?`<b>${n[v]}</b>`:''}</button>`).join('');
  $('ct').innerHTML=CALS.map(v=>`<button type="button" data-c="${v}" aria-pressed="${v==vw}">${{day:'日',week:'週',month:'月',year:'年'}[v]}</button>`).join('');$('ct').style.setProperty('--i',Math.max(0,CALS.indexOf(vw)))}
 $('ct').onclick=e=>{const b=e.target.closest('[data-c]');if(b)view(b.dataset.c)};
@@ -97,8 +97,8 @@ function drawTodo(){const L=todos().sort((a,b)=>a.done-b.done||(a.date||'9')<(b.
 $('tv').onchange=e=>{if(e.target.dataset.t)save(e.target.dataset.t,{done:e.target.checked})};$('tv').onclick=e=>{const v=e.target.closest('span[data-e]');if(v){e.preventDefault();edit(v.dataset.e)}};
 function redraw(how){side();document.body.classList.toggle('vtoday',vw=='today');if(vw=='today')dash();if(vw=='week')drawWeek();if(vw=='todo')drawTodo();if(vw=='year')drawYear();if(vw=='tidy')drawTidy();if(vw=='day'){const t=day(today);$('mt').innerHTML=`今天<small>${t.getMonth()+1}月${t.getDate()}日 週${W[t.getDay()]}</small>`}if(vw=='map')$('mt').innerHTML='地圖';if(how){$('view').className='';void $('view').offsetWidth;$('view').className=how;$('mt').classList.remove('swap');void $('mt').offsetWidth;$('mt').classList.add('swap')}}
 function view(v){if(v=='cal')v=calv;if(v=='map'&&!$('qa').hidden){$('qa').hidden=true;$('addb').setAttribute('aria-expanded',false)}if(CALS.includes(v)){calv=v;LS.put('calv',v)}if(v==vw&&v!='month')return redraw();vw=v;
- const H={dv:'today',mv0:'month',wv:'week',log:'day',yv:'year',tv:'todo',xv:'tidy'};for(const[i,k]of Object.entries(H))$(i).hidden=v!=k;$('ct').hidden=!CALS.includes(v);$('mp').hidden=$('mn').hidden=!['month','week','year'].includes(v);$('m0').hidden=!CALS.includes(v);
- if(v=='month')cal();if(v=='map')MapWin.show();else MapWin.hide();redraw('sw');writeState()}
+ const H={dv:'today',mv0:'month',wv:'week',log:'day',yv:'year',tv:'todo',xv:'tidy',ev:'mail'};for(const[i,k]of Object.entries(H))$(i).hidden=v!=k;$('ct').hidden=!CALS.includes(v);$('mp').hidden=$('mn').hidden=!['month','week','year'].includes(v);$('m0').hidden=!CALS.includes(v);
+ if(v=='month')cal();if(v=='mail')mailFull();if(v=='map')MapWin.show();else MapWin.hide();redraw('sw');writeState()}
 // ---------- 今天（儀表板）：每一格都從同一份行程／待辦／目標資料畫出來；任何地方改了，下一次重畫每一格都跟著變 ----------
 const hm2=d=>p2(d.getHours())+':'+p2(d.getMinutes()),mins=t=>{const[a,b]=(t||'0:0').split(':');return +a*60+ +b};
 const nextEv=()=>{const n=Date.now();return all().filter(x=>!x.done&&x.kind!='todo'&&x.date&&x.time&&x.date>=today).map(x=>({x,at:new Date(`${x.date}T${x.time}:00`).getTime()})).filter(o=>o.at>n-5*6e4&&o.at-n<7*864e5).sort((a,b)=>a.at-b.at)[0]?.x};
@@ -378,11 +378,40 @@ async function mailClick(e){const r=e.target.closest('[data-mi]'),a=e.target.clo
  if(!a)return;const k=a.dataset.ma;
  if(k=='acc')return Mail.OPEN_ACC().catch(x=>tell(mac.why(x)));if(k=='fda')return Mail.OPEN_FDA().catch(x=>tell(mac.why(x)));if(k=='re')return mailRender();
  if(k=='ads'){const d=$('mads');d.hidden=!d.hidden;a.textContent=d.hidden?'打開看':'收起來';return}
- if(k=='readads'&&MD){const ids=MD.list.filter(m=>m.k=='ad'&&!m.r).map(m=>m.id);a.disabled=true;a.textContent='標記中…';try{await Mail.markRead(ids);a.textContent=`好了，${ids.length} 封`;setTimeout(mailRender,1500)}catch(x){a.disabled=false;a.textContent='全部標已讀';tell('沒標成功：'+mac.why(x))}}}
+ if(k=='readads'&&MD){const ids=MD.list.filter(m=>m.k=='ad'&&!m.r).map(m=>m.id);a.disabled=true;a.textContent='標記中…';try{await Mail.markRead(ids);a.textContent=`好了，${ids.length} 封`;setTimeout(()=>{if(vw=='mail'){$('ev').innerHTML='';mailFull()}else mailRender()},1500)}catch(x){a.disabled=false;a.textContent='全部標已讀';tell('沒標成功：'+mac.why(x))}}}
+// 信箱（大版面）：左邊信件清單（可依信箱篩、搜尋），右邊看選到的那封
+
+async function mailFull(){const b=$('ev');if(!b)return;let st;try{st=await Mail.state()}catch{st='nofda'}
+ if(st!='ok'){b.innerHTML=`<div class="evset"><div class="micro">MAIL · 信箱</div><h3>接上信箱，三步就好</h3>
+ <div class="mstep"><span class="n">1</span><div><b>在「郵件」加帳號</b><small>Gmail、Yahoo，密碼打在 Apple 的視窗</small></div><button class="go" data-ma="acc">加帳號</button></div>
+ <div class="mstep ${st=='noacct'?'done':''}"><span class="n">${st=='noacct'?'✓':'2'}</span><div><b>讓書桌能讀信</b><small>在「完整磁碟取用權限」打開 Übersicht</small></div><button class="go" data-ma="fda">打開那一頁</button></div>
+ <div class="mstep"><span class="n">3</span><div><b>做好了</b><small>按這裡重新檢查</small></div><button class="gh" data-ma="re">重新檢查</button></div></div>`;return}
+ if(!b.querySelector('.evl'))b.innerHTML=`<div class="evl"><div class="evh"><div class="micro">MAIL · 信箱</div><input class="in evq" id="evq" placeholder="找寄件人或主旨" autocomplete="off"><button class="gh" data-ma="re">重讀</button></div><div class="evacc" id="evacc"></div><div class="evlist" id="evlist"></div></div><div class="evr" id="evr"></div>`;
+ try{MD=await Mail.inbox(7)}catch(e){$('evlist').innerHTML=`<p class="mst">讀信出錯：${E(String(e.message||e).slice(0,120))}</p>`;return}
+ mailImp=MD.list.filter(m=>m.k=='imp'&&!m.r).length;side();evDraw()}
+function evDraw(){if(!MD||!$('evlist'))return;const L=MD.list,q=EF.q.trim().toLowerCase();
+ $('evacc').innerHTML=[`<button class="${EF.acc<0?'on':''}" data-ea="-1">全部<b>${L.filter(m=>!m.r).length}</b></button>`,...MD.acc.map((a,i)=>`<button class="${EF.acc==i?'on':''}" data-ea="${i}"><i style="background:${MCOL[i%4]}"></i>${E(a.name)}<b>${L.filter(m=>m.acc==i&&!m.r).length}</b></button>`)].join('');
+ const F=L.filter(m=>(EF.acc<0||m.acc==EF.acc)&&(!q||`${m.nm} ${m.addr} ${m.subj}`.toLowerCase().includes(q))),ix=m=>L.indexOf(m);
+ const sec=(t,A,open=true)=>A.length?`<div class="msec">${t}<em>${A.length} 封</em></div><div class="ml">${A.slice(0,open?60:0).map(m=>mrow(m,ix(m))).join('')}</div>`:'';
+ const ad=F.filter(m=>m.k=='ad');
+ $('evlist').innerHTML=sec('重要',F.filter(m=>m.k=='imp'))+sec('一般',F.filter(m=>m.k=='norm'))+(ad.length?`<div class="msec">廣告、通知<em>${ad.length} 封</em></div><div class="mfold"><span>收起 ${ad.length} 封</span><button class="gh" data-ma="ads">打開看</button><button class="go" data-ma="readads">全部標已讀</button></div><div class="ml" id="mads" hidden>${ad.slice(0,60).map(m=>mrow(m,ix(m))).join('')}</div>`:'')||'<p class="mst">沒有符合的信</p>';
+ for(const r of $('evlist').querySelectorAll('[data-mi]'))r.classList.toggle('sel',+r.dataset.mi==EF.sel);evSide()}
+function evSide(){const r=$('evr');if(!r)return;const m=MD?.list[EF.sel];
+ if(!m){const imp=(MD?.list||[]).filter(x=>x.k=='imp'&&!x.r);r.innerHTML=`<div class="micro">TODAY · 今天要看的</div><h3>${imp.length?`${imp.length} 封重要的信還沒讀`:'重要的信都讀完了'}</h3>${imp.slice(0,6).map(x=>`<button class="evpick" data-mi="${MD.list.indexOf(x)}"><b>${E(x.tag||'重要')}</b><span>${E((x.nm||x.addr).slice(0,16))}・${E(x.subj.slice(0,30))}</span></button>`).join('')}`;return}
+ r.innerHTML=`<div class="micro">${E(MD.acc[m.acc]?.name||'')}</div><h3>${E(m.subj||'（沒有主旨）')}</h3><div class="evmeta"><b>${E(m.nm||m.addr)}</b><span>${E(m.addr)}</span><time>${new Date(m.t*1000).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</time>${m.tag?`<span class="mtg">${E(m.tag)}</span>`:''}</div>${m.sm?`<p class="evsum">${E(m.sm)}</p>`:''}<div class="evbt"><button class="go" data-ma="open">在「郵件」打開這封</button><button class="gh" data-ma="ask">請阿照幫我看</button></div>`}
+$('ev')?.addEventListener('click',async e=>{const ea=e.target.closest('[data-ea]'),r=e.target.closest('[data-mi]'),a=e.target.closest('[data-ma]');
+ if(ea){EF.acc=+ea.dataset.ea;EF.sel=-1;return evDraw()}
+ if(r&&MD){EF.sel=+r.dataset.mi;r.classList.remove('un');for(const x of $('evlist').querySelectorAll('.sel'))x.classList.remove('sel');$('evlist').querySelector(`[data-mi="${EF.sel}"]`)?.classList.add('sel');return evSide()}
+ if(!a)return;const k=a.dataset.ma,m=MD?.list[EF.sel];
+ if(k=='open'&&m){try{await Mail.show(m)}catch(x){tell('打不開這封：'+mac.why(x))}return}
+ if(k=='ask'&&m){openFloat(`幫我看這封信，重點是什麼、要我做什麼：${m.nm||m.addr}「${m.subj}」（${new Date(m.t*1000).toLocaleDateString('zh-TW')}）`);return}
+ if(k=='re'){MD=null;$('ev').innerHTML='';return mailFull()}
+ return mailClick(e)});
+$('ev')?.addEventListener('input',e=>{if(e.target.id=='evq'){EF.q=e.target.value;evDraw()}});
 // 信件提醒：每天早上 9 點整理今天的重要信；有重要的新信馬上冒出來（只讀，很快）
 async function mailTick(){if(PANEL||!full||!window.UB)return;try{if(await Mail.state()!='ok')return;const{list}=await Mail.inbox(1);const imp=list.filter(m=>m.k=='imp'&&!m.r);
  const seen=+LS.get('mailSeen')||0,top=Math.max(0,...list.map(m=>m.id));if(!seen){LS.put('mailSeen',top);return}
- const fresh=imp.filter(m=>m.id>seen);LS.put('mailSeen',Math.max(seen,top));const go=()=>openFloat('','mail');
+ const fresh=imp.filter(m=>m.id>seen);LS.put('mailSeen',Math.max(seen,top));const go=()=>{window.deskShow?.();view('mail')};mailImp=imp.length;side();
  const d=new Date(),day=d.toDateString();if(d.getHours()>=9&&LS.get('mailDay')!=day&&imp.length){LS.put('mailDay',day);
   Zhao.say(`今天有 ${imp.length} 封重要的信：\n${imp.slice(0,5).map(m=>`- ${m.tag||'重要'}：${(m.nm||m.addr).slice(0,14)}・${m.subj.slice(0,24)}`).join('\n')}`,{mood:'happy',title:'早上的信',btns:[['看信',go,1],['打開第一封',()=>Mail.show(imp[0])]],ms:60000});return}
  if(fresh.length){const m=fresh[0];Zhao.say(`新的重要信：${m.nm||m.addr}\n${m.subj}`,{mood:'alert',title:m.tag||'信',btns:[['打開這封',()=>Mail.show(m),1],['看信箱',go]],ms:60000})}}catch(e){diag('mailtick',{e:String(e.message||e).slice(0,160)})}}
@@ -565,7 +594,7 @@ let ibOn=false;async function watchInbox(){if(!window.UB||!full||ibOn)return;ibO
     if(end>=0){wait=150;for(const l of body.slice(0,end).split('\n')){pos+=enc.encode(l).length+1;LS.put('ibPos',{at:pos,t:Date.now()});const t=l.trim();if(t)try{inbox(JSON.parse(t))}catch(e){console.error(e)}}}else LS.put('ibPos',{at:pos,t:Date.now()})}}
   catch(e){wait=2000}setTimeout(tick,wait)};tick()}
 async function inbox(a){const U=[];switch(a.do){
- case'view':{if(a.v=='mail'){openFloat('','mail');break}const v={month:'month',week:'week',day:'day',today:'today',year:'year',todo:'todo',map:'map',tidy:'tidy',cal:'cal'}[a.v];if(v)view(v);break}
+ case'view':{if(a.v=='mail'){view('mail');break}const v={month:'month',week:'week',day:'day',today:'today',year:'year',todo:'todo',map:'map',tidy:'tidy',cal:'cal'}[a.v];if(v)view(v);break}
  case'layout':autoLayout(true);break;
  case'webtest':webTest(true);break;
   case'me':meForm();break;
@@ -671,7 +700,7 @@ async function jobTrain(t){const jar=CDA_()+'/tra-cookie.txt',UA='Mozilla/5.0 (M
 function answer(text,btns=[]){const p=document.createElement('p');p.className='ans rich';p.innerHTML=richHTML(text);$('talk').append(p);$('talk').scrollTop=1e6;saveTalk();Zhao.feel('yay');if(page!='chat')Zhao.say(text,{mood:'happy',btns,more:()=>talk()})}
 async function runJob(j,t){switch(j.job){
  case'map':closeFloat();if(page)shut();view('map');await MapWin.go(String(j.q||t));return true;
- case'view':{const v={month:'month',week:'week',today:'today',year:'year',todo:'todo',map:'map',tidy:'tidy'}[j.v];if(!v)return false;if(page)shut();view(v);return true}
+ case'view':{const v={month:'month',week:'week',today:'today',year:'year',todo:'todo',map:'map',tidy:'tidy',mail:'mail'}[j.v];if(!v)return false;if(page)shut();view(v);return true}
  case'add':{const r=await act({do:'add',kind:j.kind,title:j.title,where:j.where,date:j.date,time:j.time,until:j.until},[]);if(!r)return false;answer('加好了：'+r);return true}
  case'weather':answer(await jobWeather(j));return true;
  case'train':{let r;try{r=await jobTrain(String(j.q||t))}catch(e){diag('train',{e:String(e.message||e).slice(0,120)});brainChat(`${t}\n\n（桌面直接查台鐵沒成功：${String(e.message||e).slice(0,80)}。請用 tra 指令再查一次，不要開網頁。）`,say(''),t);return true}answer(r.text);return true}
@@ -707,7 +736,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=46,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=47,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null;
 // 阿照視窗裡按「更新版本」：請桌面那邊去查、去裝（只有桌面那邊能換檔案、重新整理），等它回答

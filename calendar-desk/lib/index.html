@@ -553,7 +553,7 @@ html.rf #dgoal .gadd{color:#f0cf9e}html.rf #dz .f.over{background:rgba(217,168,1
  <div class="dc" id="dtodo"></div>
  <div class="dc" id="dgoal"><div class="micro">Goals · 目標</div><div class="gt"><div class="seg2" id="gt"><button type="button" id="gmh" aria-pressed="true"></button><button type="button" id="gyh" aria-pressed="false"></button></div><div class="arw"><button type="button" id="gp" aria-label="上一個">‹</button><button type="button" id="gn" aria-label="下一個">›</button></div></div><div class="gs"><ul id="gm" contenteditable="true" role="textbox" aria-multiline="true" aria-label="月目標"></ul><ul id="gy" contenteditable="true" role="textbox" aria-multiline="true" aria-label="年目標" hidden></ul><button type="button" class="gadd" id="gadd">＋ 新增一個</button><div id="gc"></div></div></div>
  <button class="dc" id="dask" type="button"><span class="z"></span><span class="wave"><i></i><i></i><i></i><i></i></span><span class="p">跟阿照說…</span><kbd>⌥⇧K</kbd></button>
-</div><div class="sheet" id="mv0" hidden><div class="wd"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div><div id="wk"></div></div><div id="wv" hidden></div><div class="in" id="log" hidden></div><div id="yv" hidden></div><div id="tv" hidden></div><div id="xv" hidden></div></div></div><aside class="deskc" id="deskc"><div class="hd5"><b>桌面</b><span class="micro">Desk</span></div><div class="dnote" id="dnote" hidden></div><div id="dz"></div></aside></section>
+</div><div class="sheet" id="mv0" hidden><div class="wd"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div><div id="wk"></div></div><div id="wv" hidden></div><div class="in" id="log" hidden></div><div id="yv" hidden></div><div id="tv" hidden></div><div id="xv" hidden></div><div id="ev" hidden></div></div></div><aside class="deskc" id="deskc"><div class="hd5"><b>桌面</b><span class="micro">Desk</span></div><div class="dnote" id="dnote" hidden></div><div id="dz"></div></aside></section>
 <div id="icons"></div>
 <div id="park"><div id="chat" role="dialog" aria-label="跟阿照說話"><div class="chtop"><button type="button" id="memo">記憶本</button><button type="button" id="clr">清除聊天</button></div><div id="talk" role="log" aria-live="polite"></div><div class="ex" id="ex"></div><form class="say" id="tf"><input class="in" id="ti" autocomplete="off" aria-label="跟阿照說" placeholder="跟我說要做什麼"><button class="go" id="ts">送出</button></form></div></div>
 </div><section id="map" hidden aria-label="地圖"><div class="inner" id="mi"><div class="mside" id="ms"></div></div><div class="mcan" id="mc"><div id="mvw"></div><div id="mload">地圖載入中…</div><div class="mctl"><button id="zi" aria-label="放大">＋</button><button id="zo" aria-label="縮小">－</button><button id="lo" aria-label="回到我的位置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c.8 4.6 2.4 6.2 7 7-4.6.8-6.2 2.4-7 7-.8-4.6-2.4-6.2-7-7 4.6-.8 6.2-2.4 7-7z"/></svg></button></div></div></section><div id="s2"><section class="g shut" id="pn" aria-label="阿照的功能"><div id="pg"></div></section>
@@ -637,4 +637,21 @@ html.rf .mstep,html.rf .mm{background:linear-gradient(145deg,#38383b,#2e2e31);bo
 html.rf .mm.hot{box-shadow:inset 1.5px 1.5px 0 rgba(255,236,205,.12),inset -1.5px -1.5px 0 rgba(0,0,0,.45),inset 0 0 0 1px rgba(230,185,120,.45),0 0 16px -6px rgba(226,170,90,.5)}
 html.rf .mtg,html.rf .msec em,html.rf .mstep .n{color:#f0cf9e}html.rf .mstep.done .n{color:#2b2118}
 html.rf .macc span,html.rf .mfold{background:rgba(0,0,0,.2);box-shadow:inset 1.5px 1.5px 3px rgba(0,0,0,.55)}
+</style><style id="evcss">/* 信箱大版面 */
+#ev{margin-top:12px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;min-height:0;flex:1;overflow:hidden}
+#ev .evset{grid-column:1/3;max-width:560px;display:flex;flex-direction:column;gap:10px}#ev h3{margin:2px 0 6px;font-size:19px}
+#ev .evl{display:flex;flex-direction:column;gap:8px;min-height:0}
+#ev .evh{display:flex;align-items:center;gap:10px}#ev .evh .micro{flex:none}#ev .evq{flex:1;min-width:0;height:36px;padding:0 12px;border-radius:11px}#ev .evh .gh{height:36px;padding:0 14px;border-radius:11px}
+#ev .evacc{display:flex;gap:6px;flex-wrap:wrap}#ev .evacc button{display:flex;align-items:center;gap:6px;padding:6px 11px;border-radius:99px;font-size:12.5px;background:rgba(255,255,255,.06)}#ev .evacc button b{font-size:11.5px;opacity:.75}#ev .evacc i{width:7px;height:7px;border-radius:50%}
+#ev .evacc button.on{color:#f3d4a3;box-shadow:inset 0 0 0 1.2px rgba(230,185,120,.8)}
+#ev .evlist{overflow-y:auto;min-height:0;flex:1;display:flex;flex-direction:column;gap:6px;padding:2px 4px 14px 2px;scrollbar-width:none}#ev .evlist::-webkit-scrollbar{display:none}
+#ev .mm.sel{box-shadow:inset 0 0 0 1.5px rgba(230,185,120,.9),0 0 16px -6px rgba(226,170,90,.6)!important}
+#ev .evr{border-radius:18px;padding:18px;overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:8px;background:rgba(255,255,255,.05)}
+html.rf #ev .evr{background:linear-gradient(145deg,#37373a,#2e2e31);box-shadow:inset 1.5px 1.5px 0 rgba(255,236,205,.1),inset -1.5px -1.5px 0 rgba(0,0,0,.45),6px 10px 22px -10px rgba(0,0,0,.75)}
+html.rf #ev .evacc button{background:linear-gradient(145deg,#3a3a3d,#2e2e31);box-shadow:inset 1.5px 1.5px 0 rgba(255,236,205,.1),inset -1.5px -1.5px 0 rgba(0,0,0,.45)}
+#ev .evmeta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;font-size:13px}#ev .evmeta span,#ev .evmeta time{opacity:.6}
+#ev .evsum{margin:6px 0;font-size:14px;line-height:1.7;opacity:.85;white-space:pre-wrap}
+#ev .evbt{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}#ev .evbt button{height:38px;padding:0 14px;border-radius:12px;font-size:13.5px}
+#ev .evpick{all:unset;cursor:pointer;display:flex;gap:10px;padding:9px 12px;border-radius:12px;font-size:13px;background:rgba(0,0,0,.18)}#ev .evpick b{color:#f0cf9e;white-space:nowrap}#ev .evpick span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ev .evpick:hover{filter:brightness(1.15)}
 </style></body></html>
