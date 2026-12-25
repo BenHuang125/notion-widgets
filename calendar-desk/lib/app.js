@@ -7,6 +7,7 @@ import * as Agent from './agent.js';
 import {rich as richHTML} from './rich.js';
 import * as TRA from './brain/bin/tra.mjs';
 import * as Mail from './mail.js';
+import * as Fest from './fest.js';
 const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const {parse,iso,day,add,p2}=Desk,{folder,png,SYM,TINT}=Art,W='日一二三四五六';
 let today=iso(new Date()),cur=today.slice(0,7),ev=new Map(),G={m:{},y:{}},hasG=false,fo={};
@@ -721,12 +722,12 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=56,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=57,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null,updSince=0;
 // 自動更新用：只要阿照不是正在做事、你不是正在打字，就裝（面板開著也可以裝；書桌重新整理一下大約 1 秒）。等超過 10 分鐘還沒機會，就連「阿照做事中」也不等了（只要你沒在打字）
 const typing=()=>['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)&&document.hasFocus();
-const updGap=()=>Date.now()-(+LS.get('updAt')||0)>15*6e4;
+const updGap=()=>Date.now()-(+LS.get('updAt')||0)>6e4;
 const updOk=()=>updGap()&&!typing()&&!document.querySelector('dialog[open]')&&(!busy&&!cur1||updSince&&Date.now()-updSince>10*6e4);
 // 阿照視窗裡按「更新版本」：請桌面那邊去查、去裝（只有桌面那邊能換檔案、重新整理），等它回答
 // 阿照視窗裡的動靜（你在打字、送出了）告訴桌面上的阿照，讓牠做表情；同一種一秒半內只送一次
@@ -745,19 +746,22 @@ function greet(woke){const d=new Date(),h=d.getHours(),k=iso(d);
  if(nums[1]>=40&&!LS.get('dlNag'+k)){LS.put('dlNag'+k,1);Zhao.feel('sorry',{ms:2500});Zhao.say(`下載資料夾有 ${nums[1]} 個檔案了，要我幫你清一清嗎？`,['好',()=>openFloat('','clear')],12000)}}
 async function askDesk(what){const id='u'+Date.now()+(Math.random()*1e4|0),CDA=wsAbs.replace('/brain','');await desk.fs.appendFile(CDA+'/inbox.jsonl',JSON.stringify({do:what,id})+'\n','utf8');
  for(let i=0;i<120;i++){await new Promise(r=>setTimeout(r,500));try{const t=await desk.fs.readFile(CDA+'/answers/'+id,'utf8');desk.fs.rm(CDA+'/answers/'+id,{force:true}).catch(()=>{});return t}catch{}}return'桌面那邊沒有回應，等一下再試。'}
-async function checkUpd(manual,now,force){if(PANEL)return manual?askDesk('update'):undefined;if(!window.UB||updBusy)return;updBusy=1;try{const c=await mac.getJSON(`https://api.github.com/repos/${GH}/commits?sha=calendar-desk&path=${GP}&per_page=1`,15000);const base=`https://raw.githubusercontent.com/${GH}/${c[0].sha}/${GP}/`;const v=await mac.getJSON(base+'version.json',15000);
+// 每分鐘問 GitHub 一次「最新的是哪一版」：沒變的話 GitHub 只回「沒變」（不算次數、幾乎不花網路），有變才去下載
+let headE='';async function headSha(){const t=await mac.run('/usr/bin/curl',['-s','-m','10','-A','calendar-desk','-H','Accept: application/vnd.github.sha',...(headE?['-H',`If-None-Match: "${headE}"`]:[]),'-w','\n%{http_code}',`https://api.github.com/repos/${GH}/commits/calendar-desk`],null,13000);const i=t.lastIndexOf('\n');return{code:+t.slice(i+1),sha:t.slice(0,i).trim()}}
+async function checkUpd(manual,now,force){if(PANEL)return manual?askDesk('update'):undefined;if(!window.UB||updBusy)return;updBusy=1;try{const h=await headSha();if(h.code==304&&!force&&!updPend)return`已經是最新版了（第 ${VERSION} 版）。`;if(h.code!=200&&h.code!=304)throw new Error('GitHub 回 '+h.code);
+ const sha=h.code==200&&/^[0-9a-f]{40}$/.test(h.sha)?h.sha:headE;if(!sha)throw new Error('查不到版本');const base=`https://raw.githubusercontent.com/${GH}/${sha}/${GP}/`;const v=await mac.getJSON(base+'version.json',15000);headE=sha;
  if(!force&&!(+v.v>VERSION)){if(manual&&!window.UB)tell('已經是最新版了。');return`已經是最新版了（第 ${VERSION} 版）。`}
- if(now||updOk()){setTimeout(()=>applyUpd(base,v),2500);return`有新版本（第 ${v.v} 版）：${String(v.notes||'').slice(0,160)}。幾秒後自動裝好，畫面會重新整理一下。`}if(!updPend)updSince=Date.now();updPend=[base,v];return`有新版本（第 ${v.v} 版），等阿照手上的事做完就自動裝。`}
+ if(now||updOk()){updBusy=1;setTimeout(()=>applyUpd(base,v),2500);return`有新版本（第 ${v.v} 版）：${String(v.notes||'').slice(0,160)}。幾秒後自動裝好，畫面會重新整理一下。`}if(!updPend)updSince=Date.now();updPend=[base,v];return`有新版本（第 ${v.v} 版），等阿照手上的事做完就自動裝。`}
  catch(e){diag('upd',{e:String(e.message||e).slice(0,120)});if(manual&&!window.UB)tell('現在查不到新版本：'+mac.why(e));return'現在查不到新版本（'+mac.why(e)+'），等一下再試。'}finally{updBusy=0}}
 setInterval(()=>{if(!PANEL&&updPend&&updOk()){const[b,v]=updPend;updPend=null;updSince=0;applyUpd(b,v)}},15000);
-async function applyUpd(base,v){try{Zhao.say(`有新版本，我更新一下，幾秒就好。`,'think',6000);say(`有新版本（第 ${v.v} 版），正在更新，幾秒就好…`,'did');saveTalk();await new Promise(r=>setTimeout(r,500));await desk.childProcess.exec(`"${wsAbs}/bin/desk" backup`).catch(()=>{});await mac.uebUpdate(base,v.files);LS.put('justUpd',{v:v.v,notes:String(v.notes||'').slice(0,200)});LS.put('updAt',Date.now());diag('upd',{ok:v.v});setTimeout(()=>location.reload(),800)}catch(e){Zhao.say('更新沒成功，先用現在這版，等一下我再試。','sorry',6000);say('更新沒成功（'+String(e.message||e).slice(0,80)+'），先用現在這版，15 分鐘後我再試一次。','did');diag('upd',{e:String(e.message||e).slice(0,120)})}}
+async function applyUpd(base,v){try{Zhao.say(`有新版本，我更新一下，幾秒就好。`,'think',6000);say(`有新版本（第 ${v.v} 版），正在更新，幾秒就好…`,'did');saveTalk();await new Promise(r=>setTimeout(r,500));await desk.childProcess.exec(`"${wsAbs}/bin/desk" backup`).catch(()=>{});await mac.uebUpdate(base,v.files);LS.put('justUpd',{v:v.v,notes:String(v.notes||'').slice(0,200)});LS.put('updAt',Date.now());diag('upd',{ok:v.v});setTimeout(()=>location.reload(),800)}catch(e){Zhao.say('更新沒成功，先用現在這版，等一下我再試。','sorry',6000);say('更新沒成功（'+String(e.message||e).slice(0,80)+'），先用現在這版，等一下我再試一次。','did');diag('upd',{e:String(e.message||e).slice(0,120)})}}
 // 更新完：說一聲；Ben 自己叫阿照改過的地方（my-changes.md）在新版上重新套用
 async function afterUpdate(){const u=LS.get('justUpd');if(!u)return;LS.put('justUpd',null);Zhao.say(`更新好了，現在是第 ${u.v} 版。`,{mood:'happy',btns:[['看改了什麼',()=>talk(),1]]});say(`更新好了，現在是第 ${u.v} 版。這次改了：${String(u.notes).replace(/^v\d+[：:]\s*/,'')}`,'did');saveTalk();
  try{const m=await desk.fs.readFile(WS+'/my-changes.md','utf8');if(!/\n[^#\s].*：/.test(m))return;
   // 以前這裡會在每次更新後自動叫大腦把你的改動重做一遍（很吃電腦）；改成按了才做
   Zhao.say('你之前叫我改過的地方，新版可能蓋掉了。',{mood:'idle',btns:[['幫我重新套用',()=>brain.agent('桌面工具剛更新成新版本，Ben 之前叫你改過的地方被新版蓋掉了。請照 my-changes.md 把每一項重新套用到新版程式上（新版已經有的就跳過），照工程師的規則做（先 desk backup，改完 reload）。不用問 Ben。最後用一句話說重新套用了哪些。',{cwd:wsAbs,onStep:()=>{}}).then(r=>Zhao.say(r.text.slice(0,140),'happy',9000)).catch(e=>console.error(e)),1]],ms:30000})}catch(e){console.error(e)}}
 // ---------- 搬到桌面層（Übersicht）：永遠在其他視窗後面、可以點；畫面和功能跟這裡同一套 ----------
-const UBF=['index.html','app.js','art.js','brain.js','mac.js','mail.js','panel.js','parse.js','zhao.js','map.js','mapcat.js','agent.js','forms.js','ub.js','float.jxa.js','img/lens.webp'];
+const UBF=['index.html','app.js','art.js','brain.js','mac.js','fest.js','mail.js','panel.js','parse.js','zhao.js','map.js','mapcat.js','agent.js','forms.js','ub.js','float.jxa.js','img/lens.webp'];
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
 async function moveToUeb(force){if(window.UB||!full||LS.get('moved3')||moving||(LS.get('noMove')&&!force))return;moving=1;try{note('正在把行事曆搬到桌面層（Übersicht），大約一分鐘…');diag('move',{step:'start'});
  const app=await mac.installUeb();if(!app)throw new Error('Übersicht 沒有裝好');diag('move',{step:'app'});
@@ -803,6 +807,8 @@ let thru=null;const SOLID='#cal,#pn,#pet,#say,#map,dialog,#note,.slip,#act,#dz .
 function hover(e){if(window.UB){const solid=true||ubDown||!!e.target.closest?.(SOLID)||!!document.querySelector('dialog[open]')||!!page;if(solid!==ubSolid){ubSolid=solid;parent.postMessage({ub:'hover',solid},'*')}return}if(!onDesk||!over)return;const solid=!!e.target.closest?.(SOLID)||!!document.querySelector('dialog[open]')||!!page;if(solid===!thru)return;thru=!solid;desk.window.setIgnoreMouseEvents(thru,{forward:true}).catch(e=>diag('thru',{e:String(e.message).slice(0,80)}));if(thru)yieldTo()}
 addEventListener('mousemove',hover,true);addEventListener('pointerup',yieldTo);document.addEventListener('pointerleave',yieldTo);
 {const TH=[['lt','淺灰燙金'],['ltd','淺灰＋深灰燙金'],['rf','浮雕暗底'],['purple','紫色玻璃']],cur=(()=>{try{return localStorage.getItem('theme')||'lt'}catch{return'lt'}})(),i=Math.max(0,TH.findIndex(x=>x[0]==cur)),nx=TH[(i+1)%TH.length];$('g9').onclick=()=>{try{localStorage.setItem('theme',nx[0])}catch{}location.reload()};$('g9').textContent='換成'+nx[1]}
+{const fb=$('g10');if(fb){const lbl=()=>fb.textContent=localStorage.getItem('fest')=='off'?'打開節慶裝飾':'關掉節慶裝飾';lbl();fb.onclick=()=>{localStorage.getItem('fest')=='off'?localStorage.removeItem('fest'):localStorage.setItem('fest','off');lbl();Fest.start()}}}
+if(!PANEL){setTimeout(()=>Fest.start(),1500);let fw=Fest.which();setInterval(()=>{const w=Fest.which();if(w!=fw){fw=w;Fest.start()}},36e5)}
 $('g8').onclick=()=>{$('set').close();$('b-art').click()};
 $('g6').onclick=async()=>{if(!await allow())return;const v=!onDesk;if(v&&!over){await desk.permissions.request(['overlay']).catch(()=>{});await states();if(!over)return tell('沒有允許，所以沒有貼上去。')}LS.put('desk',v?1:0);await mac.stay(v).catch(()=>{});$('set').close();stick()};
 $('g7').onclick=async()=>{if(!await allow())return;const m=await setLogin(!LS.get('login'));if(m)tell(m)};
@@ -841,5 +847,5 @@ draw();goals();icons();drawSet();fit();say('來了。要找什麼、查什麼，
  window.panelClose=()=>closeFloat();wsAbs=(await mac.homeDir())+'/Library/Application Support/CalendarDesk/brain';try{if(!LS.get('bPos')){const r=await desk.childProcess.exec(`wc -c < "${wsAbs}/brain-out.jsonl" | tr -d ' '`);bPos={id:0,at:+r.stdout.trim()||0};LS.put('bPos',bPos)}}catch{}
  new MutationObserver(saveTalk).observe($('talk'),{childList:true});applyName();setupAttach();ensureBrain().catch(e=>console.error(e));$('ti').addEventListener('input',()=>zhaoSay('listen'));
  await open('home');psReady=true;psHash();if(window.__ps){const a=window.__ps;window.__ps=null;window.panelShow(...a)}}
-else if(window.UB){parent.postMessage({ub:'booted'},'*');desk.fs.rm(CD+'/editing',{force:true}).catch(()=>{});setTimeout(()=>window.ubBeat?.(),2000);setTimeout(async()=>{dz(true);hideFinderIcons();new MutationObserver(saveTalk).observe($('talk'),{childList:true});await setupBrain();rtSetup();desk.childProcess.exec(`cd "${CD}/router" 2>/dev/null && [ -f brain.pid ] && { p=$(cat brain.pid); /usr/bin/pkill -P $p; kill $p; rm -f brain.pid; } ; true`).catch(()=>{});watchInbox();setTimeout(()=>selfTest(),180000);watchIdle();setTimeout(()=>ensureFloat(true),2500);ensureBrain(LS.get('brainRestart')==1&&!LS.get('bBusy')).then(()=>LS.put('brainRestart',0)).catch(e=>console.error(e));writeState();applyName();setupAttach();afterUpdate();},1500);setTimeout(checkUpd,45000);setInterval(checkUpd,3*6e4)}if(!window.UB)setTimeout(moveToUeb,5000);if(!window.UB&&LS.get('moved3'))setTimeout(()=>full&&mac.ubStatus().then(s=>diag('ub',s),e=>diag('ub',{error:String(e.message).slice(0,120)})),12000);if(!full)hi('開始使用','按下去，Claude 會問一次能不能使用這台電腦，按「Allow」。接著月曆、目標和阿照會直接貼在桌面上，以後開機自己出現。','全部幫我設好',begin);else if(!LS.get('auto2'))setup();setTimeout(pull,8000)})();
+else if(window.UB){parent.postMessage({ub:'booted'},'*');desk.fs.rm(CD+'/editing',{force:true}).catch(()=>{});setTimeout(()=>window.ubBeat?.(),2000);setTimeout(async()=>{dz(true);hideFinderIcons();new MutationObserver(saveTalk).observe($('talk'),{childList:true});await setupBrain();rtSetup();desk.childProcess.exec(`cd "${CD}/router" 2>/dev/null && [ -f brain.pid ] && { p=$(cat brain.pid); /usr/bin/pkill -P $p; kill $p; rm -f brain.pid; } ; true`).catch(()=>{});watchInbox();setTimeout(()=>selfTest(),180000);watchIdle();setTimeout(()=>ensureFloat(true),2500);ensureBrain(LS.get('brainRestart')==1&&!LS.get('bBusy')).then(()=>LS.put('brainRestart',0)).catch(e=>console.error(e));writeState();applyName();setupAttach();afterUpdate();},1500);setTimeout(checkUpd,45000);setInterval(checkUpd,6e4)}if(!window.UB)setTimeout(moveToUeb,5000);if(!window.UB&&LS.get('moved3'))setTimeout(()=>full&&mac.ubStatus().then(s=>diag('ub',s),e=>diag('ub',{error:String(e.message).slice(0,120)})),12000);if(!full)hi('開始使用','按下去，Claude 會問一次能不能使用這台電腦，按「Allow」。接著月曆、目標和阿照會直接貼在桌面上，以後開機自己出現。','全部幫我設好',begin);else if(!LS.get('auto2'))setup();setTimeout(pull,8000)})();
 if(location.hostname=='127.0.0.1'&&!window.UB)window.__t={move:()=>moveToUeb(1),B,get ev(){return ev},get G(){return G},get set(){return set}};
