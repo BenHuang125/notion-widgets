@@ -1,6 +1,6 @@
 {
- "v": 54,
- "notes": "修更新後電腦卡死：更新完不再同時跑一堆自我檢查（拿掉檢查連線、網頁測試；自我檢查改成 3 分鐘後、只做輕量的；第一次查信延到 4 分鐘後）",
+ "v": 55,
+ "notes": "阿照少一層：拿掉中間那個先分辨你要做什麼的小模型，你的話直接交給 Claude 大腦（天氣、火車還是秒回）；少開一個一直在背景跑的 Claude，比較不吃電腦",
  "files": [
   "index.jsx",
   "lib/agent.js",
@@ -23,7 +23,6 @@
   "lib/brain/bin/webd.mjs",
   "lib/brain/memory.md",
   "lib/brain/my-changes.md",
-  "lib/brain/router.md",
   "lib/float.jxa.js",
   "lib/forms.js",
   "lib/gmap.js",

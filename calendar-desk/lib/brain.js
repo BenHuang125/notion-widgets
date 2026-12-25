@@ -123,8 +123,6 @@ async function brainErr(){try{return(await D.fs.readFile(W+'/brain-err.log','utf
 return{daemon,follow,unfollow,send,interrupt,alive,brainErr,dbg:()=>({...dbg,following:!!reader})}}
 const main=live();export const{daemon,follow,unfollow,send,interrupt,alive,brainErr,dbg}=main;
 // 分流用的小腦袋：最快的模型、不給任何工具、每次只回一行 JSON（規則在它資料夾的 CLAUDE.md）
-export const ROUTER_ARGS=(m,ws)=>['-p','--input-format','stream-json','--output-format','stream-json','--verbose','--model',m,'--max-turns','1','--tools','','--permission-mode','dontAsk','--setting-sources','project','--strict-mcp-config','--mcp-config','{"mcpServers":{}}','--disable-slash-commands','--no-chrome','--no-session-persistence','--settings','{"alwaysThinkingEnabled":false,"env":{"MAX_THINKING_TOKENS":"0"}}'];
-export const router=live(ROUTER_ARGS);
 
 // ---------- Gmail 直接連線（不經過「郵件」App、不下載信）----------
 // 叫一次最快的模型，只准用 Gmail 的工具；信的內容直接從 Gmail 回來的原始資料拿（不讓模型重打，免得打錯）。
