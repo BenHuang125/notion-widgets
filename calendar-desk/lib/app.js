@@ -722,7 +722,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=57,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=58,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null,updSince=0;
 // 自動更新用：只要阿照不是正在做事、你不是正在打字，就裝（面板開著也可以裝；書桌重新整理一下大約 1 秒）。等超過 10 分鐘還沒機會，就連「阿照做事中」也不等了（只要你沒在打字）
@@ -757,9 +757,8 @@ setInterval(()=>{if(!PANEL&&updPend&&updOk()){const[b,v]=updPend;updPend=null;up
 async function applyUpd(base,v){try{Zhao.say(`有新版本，我更新一下，幾秒就好。`,'think',6000);say(`有新版本（第 ${v.v} 版），正在更新，幾秒就好…`,'did');saveTalk();await new Promise(r=>setTimeout(r,500));await desk.childProcess.exec(`"${wsAbs}/bin/desk" backup`).catch(()=>{});await mac.uebUpdate(base,v.files);LS.put('justUpd',{v:v.v,notes:String(v.notes||'').slice(0,200)});LS.put('updAt',Date.now());diag('upd',{ok:v.v});setTimeout(()=>location.reload(),800)}catch(e){Zhao.say('更新沒成功，先用現在這版，等一下我再試。','sorry',6000);say('更新沒成功（'+String(e.message||e).slice(0,80)+'），先用現在這版，等一下我再試一次。','did');diag('upd',{e:String(e.message||e).slice(0,120)})}}
 // 更新完：說一聲；Ben 自己叫阿照改過的地方（my-changes.md）在新版上重新套用
 async function afterUpdate(){const u=LS.get('justUpd');if(!u)return;LS.put('justUpd',null);Zhao.say(`更新好了，現在是第 ${u.v} 版。`,{mood:'happy',btns:[['看改了什麼',()=>talk(),1]]});say(`更新好了，現在是第 ${u.v} 版。這次改了：${String(u.notes).replace(/^v\d+[：:]\s*/,'')}`,'did');saveTalk();
- try{const m=await desk.fs.readFile(WS+'/my-changes.md','utf8');if(!/\n[^#\s].*：/.test(m))return;
-  // 以前這裡會在每次更新後自動叫大腦把你的改動重做一遍（很吃電腦）；改成按了才做
-  Zhao.say('你之前叫我改過的地方，新版可能蓋掉了。',{mood:'idle',btns:[['幫我重新套用',()=>brain.agent('桌面工具剛更新成新版本，Ben 之前叫你改過的地方被新版蓋掉了。請照 my-changes.md 把每一項重新套用到新版程式上（新版已經有的就跳過），照工程師的規則做（先 desk backup，改完 reload）。不用問 Ben。最後用一句話說重新套用了哪些。',{cwd:wsAbs,onStep:()=>{}}).then(r=>Zhao.say(r.text.slice(0,140),'happy',9000)).catch(e=>console.error(e)),1]],ms:30000})}catch(e){console.error(e)}}
+ // 你叫阿照改過的地方（my-changes.md）：不再每次跳出來問。抄一份到桌面的隱藏檔，Claude 會把它們併進正式版，以後更新就不會蓋掉
+ try{const m=await desk.fs.readFile(WS+'/my-changes.md','utf8');await desk.fs.writeFile('~/Desktop/.calendar-desk-mychanges.md',m,'utf8')}catch(e){}}
 // ---------- 搬到桌面層（Übersicht）：永遠在其他視窗後面、可以點；畫面和功能跟這裡同一套 ----------
 const UBF=['index.html','app.js','art.js','brain.js','mac.js','fest.js','mail.js','panel.js','parse.js','zhao.js','map.js','mapcat.js','agent.js','forms.js','ub.js','float.jxa.js','img/lens.webp'];
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
