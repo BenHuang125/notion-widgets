@@ -25,8 +25,13 @@ const emit=()=>{LS.put('loc2',{ll:loc.ll,acc:loc.acc,src:loc.src,name:loc.name,a
 const useMac=u=>{Object.assign(loc,{ll:u.ll,acc:u.acc,src:'gps',name:'',at:Date.now(),err:''});emit()};
 // Mac 的真實位置一送到就直接用（蓋過網路推算和「家」），而且之後你移動也會跟著更新
 addEventListener('ubloc',()=>{const u=window.__ubLoc;if(fresh(u)){const first=loc.src!='gps';useMac(u);if(first)llog({src:'mac',acc:Math.round(u.acc)})}else if(window.__ubLocErr)llog({src:'mac-fail',err:window.__ubLocErr})});
+// 第一順位：CalendarDesk 資料夾裡的 WhereAmI.app（Ben 已授權定位）抓真實座標寫進 loc.txt；只收台灣範圍內的座標（之前阿照自己加的，現在併進正式版）
+async function tryNative(){try{const t=await mac.run('/bin/sh',['-c',`D="$HOME/Library/Application Support/CalendarDesk";[ -d "$D/WhereAmI.app" ]||exit 0;t0=$(/usr/bin/stat -f %m "$D/loc.txt" 2>/dev/null||echo 0);/usr/bin/open -g "$D/WhereAmI.app";for i in $(seq 16);do sleep .5;t=$(/usr/bin/stat -f %m "$D/loc.txt" 2>/dev/null||echo 0);[ "$t" != "$t0" ]&&break;done;cat "$D/loc.txt" 2>/dev/null`],null,12000);
+ const v=(t.match(/-?\d+(?:\.\d+)?/g)||[]).map(Number);if(v.length<2)return null;let[a,b]=v,acc=v[2]>0&&v[2]<5000?v[2]:50;
+ const tw=(lat,lon)=>lat>21&&lat<26.5&&lon>119&&lon<122.5;if(tw(a,b))return{ll:[b,a],acc,at:Date.now()};if(tw(b,a))return{ll:[a,b],acc,at:Date.now()};return null}catch{return null}}
 // 拿位置：用 Übersicht 給的 Mac 位置（不開任何視窗）。拿不到就說拿不到，不用假的地點。
 export function locate(force){if(locBusy&&!force)return locBusy;return locBusy=(async()=>{
+ const n=await tryNative();if(n){useMac(n);llog({src:'whereami',acc:Math.round(n.acc)});return loc}
  const u=await ubWait(force?6000:3000);
  if(u){useMac(u);llog({src:'mac',acc:Math.round(u.acc)});return loc}
  if(!loc.ll)loc.err=window.__ubLocErr?'mac':'none';emit();return loc})().finally(()=>{setTimeout(()=>locBusy=null,3000)})}
