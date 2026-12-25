@@ -722,13 +722,13 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=58,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=59,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null,updSince=0;
 // 自動更新用：只要阿照不是正在做事、你不是正在打字，就裝（面板開著也可以裝；書桌重新整理一下大約 1 秒）。等超過 10 分鐘還沒機會，就連「阿照做事中」也不等了（只要你沒在打字）
 const typing=()=>['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)&&document.hasFocus();
 const updGap=()=>Date.now()-(+LS.get('updAt')||0)>6e4;
-const updOk=()=>updGap()&&!typing()&&!document.querySelector('dialog[open]')&&(!busy&&!cur1||updSince&&Date.now()-updSince>10*6e4);
+const updOk=()=>updGap()&&!typing()&&!document.querySelector('dialog[open]')&&(!busy&&!cur1&&!pendT.length||updSince&&Date.now()-updSince>9e4);
 // 阿照視窗裡按「更新版本」：請桌面那邊去查、去裝（只有桌面那邊能換檔案、重新整理），等它回答
 // 阿照視窗裡的動靜（你在打字、送出了）告訴桌面上的阿照，讓牠做表情；同一種一秒半內只送一次
 let zsT={};function zhaoSay(st){if(!PANEL||!wsAbs)return;const t=Date.now();if(t-(zsT[st]||0)<1500)return;zsT[st]=t;desk.fs.appendFile(wsAbs.replace('/brain','')+'/inbox.jsonl',JSON.stringify({do:'zhao',s:st})+'\n','utf8').catch(()=>{})}
