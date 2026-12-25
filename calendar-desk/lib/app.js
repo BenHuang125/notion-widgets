@@ -722,7 +722,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=60,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=61,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null,updSince=0;
 // 自動更新用：只要阿照不是正在做事、你不是正在打字，就裝（面板開著也可以裝；書桌重新整理一下大約 1 秒）。等超過 10 分鐘還沒機會，就連「阿照做事中」也不等了（只要你沒在打字）
@@ -746,8 +746,8 @@ function greet(woke){const d=new Date(),h=d.getHours(),k=iso(d);
  if(nums[1]>=40&&!LS.get('dlNag'+k)){LS.put('dlNag'+k,1);Zhao.feel('sorry',{ms:2500});Zhao.say(`下載資料夾有 ${nums[1]} 個檔案了，要我幫你清一清嗎？`,['好',()=>openFloat('','clear')],12000)}}
 async function askDesk(what){const id='u'+Date.now()+(Math.random()*1e4|0),CDA=wsAbs.replace('/brain','');await desk.fs.appendFile(CDA+'/inbox.jsonl',JSON.stringify({do:what,id})+'\n','utf8');
  for(let i=0;i<120;i++){await new Promise(r=>setTimeout(r,500));try{const t=await desk.fs.readFile(CDA+'/answers/'+id,'utf8');desk.fs.rm(CDA+'/answers/'+id,{force:true}).catch(()=>{});return t}catch{}}return'桌面那邊沒有回應，等一下再試。'}
-// 每分鐘問 GitHub 一次「最新的是哪一版」：沒變的話 GitHub 只回「沒變」（不算次數、幾乎不花網路），有變才去下載
-let headE='';async function headSha(){const t=await mac.run('/usr/bin/curl',['-s','-m','10','-A','calendar-desk','-H','Accept: application/vnd.github.sha',...(headE?['-H',`If-None-Match: "${headE}"`]:[]),'-w','\n%{http_code}',`https://api.github.com/repos/${GH}/commits/calendar-desk`],null,13000);const i=t.lastIndexOf('\n');return{code:+t.slice(i+1),sha:t.slice(0,i).trim()}}
+// 每分鐘看一次 GitHub 上最新的是哪一版：用 git 本身的「分支清單」網址（1.6KB，不算 GitHub 的查詢次數、不會被暫存），有變才去下載
+let headE='';async function headSha(){const t=await mac.run('/usr/bin/curl',['-s','-m','10','-A','git/2.39','https://github.com/'+GH+'.git/info/refs?service=git-upload-pack'],null,13000);const m=t.match(/([0-9a-f]{40}) refs\/heads\/calendar-desk\b/);if(!m)throw new Error('查不到版本');return{code:m[1]==headE?304:200,sha:m[1]}}
 async function checkUpd(manual,now,force){if(PANEL)return manual?askDesk('update'):undefined;if(!window.UB||updBusy)return;updBusy=1;try{const h=await headSha();if(h.code==304&&!force&&!updPend)return`已經是最新版了（第 ${VERSION} 版）。`;if(h.code!=200&&h.code!=304)throw new Error('GitHub 回 '+h.code);
  const sha=h.code==200&&/^[0-9a-f]{40}$/.test(h.sha)?h.sha:headE;if(!sha)throw new Error('查不到版本');const base=`https://raw.githubusercontent.com/${GH}/${sha}/${GP}/`;const v=await mac.getJSON(base+'version.json',15000);headE=sha;
  if(!force&&!(+v.v>VERSION)){if(manual&&!window.UB)tell('已經是最新版了。');return`已經是最新版了（第 ${VERSION} 版）。`}
