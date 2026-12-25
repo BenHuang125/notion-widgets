@@ -733,7 +733,7 @@ function setupAttach(){if(!window.UB||$('att'))return;const f=$('tf'),w=document
  $('ti').addEventListener('paste',e=>{const L=[...e.clipboardData.items].filter(i=>i.kind=='file').map(i=>i.getAsFile()).filter(Boolean);if(L.length){e.preventDefault();add(L)}});
  $('pn').addEventListener('dragover',e=>{if(page=='chat'&&[...e.dataTransfer.items].some(i=>i.kind=='file'))e.preventDefault()});$('pn').addEventListener('drop',e=>{if(page!='chat')return;e.preventDefault();add(e.dataTransfer.files)})}
 // ---------- 自己更新（桌面層）：阿照問你，按一下就換新版，不用再按 Reload ----------
-const VERSION=52,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
+const VERSION=53,GH='BenHuang125/notion-widgets',GP='calendar-desk';let updBusy=0;
 // 有新版本就自己裝：Ben 正在用（打字、開著面板或對話框）就等他空下來再裝；裝之前先備份，裝壞了桌面會自動還原
 const idle=()=>!busy&&!page&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName);let updPend=null,updSince=0;
 // 自動更新用：只要阿照不是正在做事、你不是正在打字，就裝（面板開著也可以裝；書桌重新整理一下大約 1 秒）。等超過 10 分鐘還沒機會，就連「阿照做事中」也不等了（只要你沒在打字）
@@ -812,7 +812,7 @@ let yt;const yieldTo=()=>{if(window.UB)return;clearTimeout(yt);yt=setTimeout(()=
 let thru=null;const SOLID='#cal,#pn,#pet,#say,#map,dialog,#note,.slip,#act,#dz .f';let ubSolid=null,ubDown=false;addEventListener('pointerdown',()=>{ubDown=true},true);addEventListener('pointerup',()=>{ubDown=false},true);
 function hover(e){if(window.UB){const solid=true||ubDown||!!e.target.closest?.(SOLID)||!!document.querySelector('dialog[open]')||!!page;if(solid!==ubSolid){ubSolid=solid;parent.postMessage({ub:'hover',solid},'*')}return}if(!onDesk||!over)return;const solid=!!e.target.closest?.(SOLID)||!!document.querySelector('dialog[open]')||!!page;if(solid===!thru)return;thru=!solid;desk.window.setIgnoreMouseEvents(thru,{forward:true}).catch(e=>diag('thru',{e:String(e.message).slice(0,80)}));if(thru)yieldTo()}
 addEventListener('mousemove',hover,true);addEventListener('pointerup',yieldTo);document.addEventListener('pointerleave',yieldTo);
-$('g9').onclick=()=>{const rf=!document.documentElement.classList.contains('rf');try{localStorage.setItem('theme',rf?'rf':'purple')}catch{}location.reload()};$('g9').textContent=document.documentElement.classList.contains('rf')?'換回紫色玻璃':'換成浮雕暗底';
+{const TH=[['lt','淺灰燙金'],['ltd','淺灰＋深灰燙金'],['rf','浮雕暗底'],['purple','紫色玻璃']],cur=(()=>{try{return localStorage.getItem('theme')||'lt'}catch{return'lt'}})(),i=Math.max(0,TH.findIndex(x=>x[0]==cur)),nx=TH[(i+1)%TH.length];$('g9').onclick=()=>{try{localStorage.setItem('theme',nx[0])}catch{}location.reload()};$('g9').textContent='換成'+nx[1]}
 $('g8').onclick=()=>{$('set').close();$('b-art').click()};
 $('g6').onclick=async()=>{if(!await allow())return;const v=!onDesk;if(v&&!over){await desk.permissions.request(['overlay']).catch(()=>{});await states();if(!over)return tell('沒有允許，所以沒有貼上去。')}LS.put('desk',v?1:0);await mac.stay(v).catch(()=>{});$('set').close();stick()};
 $('g7').onclick=async()=>{if(!await allow())return;const m=await setLogin(!LS.get('login'));if(m)tell(m)};
